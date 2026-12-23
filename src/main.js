@@ -278,7 +278,7 @@ if (btnDelete) {
 }
 
 async function loadInitialOutlets() {
-  const { data, error } = await supabase.from('outlets').select('*').limit(5000);
+  const { data, error } = await supabase.from('outlets').select('*').limit(10000);
   if (error) return console.error(error);
   data.forEach(upsertMarker);
   setTimeout(() => map.invalidateSize(), 200);
