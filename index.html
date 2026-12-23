@@ -201,6 +201,105 @@
         margin: 0 auto 12px;
       }
 
+      /* Read-only summary card */
+      #view-card {
+        display: none;
+      }
+
+      .view-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+
+      .view-title {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+
+      .status-badge {
+        flex-shrink: 0;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: var(--bg-subtle);
+        color: var(--text-main);
+      }
+
+      .view-meta {
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 12px;
+      }
+
+      .view-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+
+      .view-chip {
+        font-size: 12px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #eff6ff;
+        color: var(--td-blue);
+        border: 1px solid #bfdbfe;
+      }
+
+      .view-notes {
+        background: #f9fafb;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 10px 12px;
+        font-size: 13px;
+        color: var(--text-main);
+        margin-bottom: 14px;
+      }
+
+      .view-actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding-top: 10px;
+        border-top: 1px solid var(--border);
+      }
+
+      #btn-view-gmaps {
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        padding: 9px 14px;
+        border-radius: var(--radius);
+        background: var(--td-blue);
+        color: #fff;
+        text-decoration: none;
+      }
+
+      #btn-view-close {
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        padding: 9px 14px;
+        border-radius: var(--radius);
+        border: none;
+        background: var(--bg-subtle);
+        color: var(--text-main);
+        cursor: pointer;
+        margin-left: auto;
+      }
+
+      /* Edit form */
+      #edit-form {
+        display: none;
+      }
+
       #panel-title {
         margin: 0 0 14px;
         font-size: 17px;
@@ -242,7 +341,6 @@
         background: #fff;
       }
 
-      /* Product Chips */
       .prod-group {
         display: flex;
         flex-wrap: wrap;
@@ -275,7 +373,6 @@
         accent-color: var(--td-blue);
       }
 
-      /* Panel Buttons */
       .panel-actions {
         display: flex;
         gap: 8px;
@@ -370,42 +467,59 @@
 
     <div id="panel">
       <div class="panel-handle"></div>
-      <h3 id="panel-title">รายละเอียดร้าน</h3>
 
-      <div class="field">
-        <label class="field-label" for="inp-name">ชื่อร้าน</label>
-        <input id="inp-name" type="text" placeholder="เช่น ร้านโชห่วยป้าแดง, 7-Eleven สาขา..." />
-      </div>
-
-      <div class="field">
-        <label class="field-label" for="sel-status">สถานะการจำหน่าย</label>
-        <select id="sel-status">
-          <option value="available">🟢 มีจำหน่าย</option>
-          <option value="out_of_stock">🟡 สินค้าหมด/ขาดสต็อก</option>
-          <option value="not_sold">🔴 ยังไม่นำเข้า/ไม่ขาย</option>
-          <option value="unknown">⚪ ยังไม่เคยสำรวจ</option>
-        </select>
-      </div>
-
-      <div class="field">
-        <label class="field-label">กลุ่มสินค้าที่มี</label>
-        <div class="prod-group">
-          <label class="prod-chip"><input type="checkbox" class="prod" value="UHT" /> UHT</label>
-          <label class="prod-chip"><input type="checkbox" class="prod" value="พาสเจอร์ไรส์" /> พาสเจอร์ไรส์</label>
-          <label class="prod-chip"><input type="checkbox" class="prod" value="โยเกิร์ต" /> โยเกิร์ต</label>
+      <div id="view-card">
+        <div class="view-header">
+          <h3 id="view-title" class="view-title">ชื่อร้าน</h3>
+          <span id="view-status" class="status-badge">⚪ ยังไม่เคยสำรวจ</span>
+        </div>
+        <div id="view-updated" class="view-meta"></div>
+        <div id="view-products" class="view-chips"></div>
+        <div id="view-notes" class="view-notes">ไม่มีหมายเหตุ</div>
+        <div class="view-actions">
+          <a id="btn-view-gmaps" target="_blank" rel="noopener">นำทาง Maps</a>
+          <button id="btn-view-close" type="button">ปิด</button>
         </div>
       </div>
 
-      <div class="field">
-        <label class="field-label" for="inp-notes">หมายเหตุ</label>
-        <input id="inp-notes" type="text" placeholder="เช่น เหลือแต่รสจืด, ตู้แช่เสีย..." />
-      </div>
+      <div id="edit-form">
+        <h3 id="panel-title">รายละเอียดร้าน</h3>
 
-      <div class="panel-actions">
-        <button id="btn-save" type="button">บันทึก</button>
-        <button id="btn-delete" type="button">ลบหมุด</button>
-        <a id="btn-gmaps" target="_blank" rel="noopener">นำทาง Maps</a>
-        <button id="btn-close" type="button">ปิด</button>
+        <div class="field">
+          <label class="field-label" for="inp-name">ชื่อร้าน</label>
+          <input id="inp-name" type="text" placeholder="เช่น ร้านโชห่วยป้าแดง, 7-Eleven สาขา..." />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="sel-status">สถานะการจำหน่าย</label>
+          <select id="sel-status">
+            <option value="available">🟢 มีจำหน่าย</option>
+            <option value="out_of_stock">🟡 สินค้าหมด/ขาดสต็อก</option>
+            <option value="not_sold">🔴 ยังไม่นำเข้า/ไม่ขาย</option>
+            <option value="unknown">⚪ ยังไม่เคยสำรวจ</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="field-label">กลุ่มสินค้าที่มี</label>
+          <div class="prod-group">
+            <label class="prod-chip"><input type="checkbox" class="prod" value="UHT" /> UHT</label>
+            <label class="prod-chip"><input type="checkbox" class="prod" value="พาสเจอร์ไรส์" /> พาสเจอร์ไรส์</label>
+            <label class="prod-chip"><input type="checkbox" class="prod" value="โยเกิร์ต" /> โยเกิร์ต</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="inp-notes">หมายเหตุ</label>
+          <input id="inp-notes" type="text" placeholder="เช่น เหลือแต่รสจืด, ตู้แช่เสีย..." />
+        </div>
+
+        <div class="panel-actions">
+          <button id="btn-save" type="button">บันทึก</button>
+          <button id="btn-delete" type="button">ลบหมุด</button>
+          <a id="btn-gmaps" target="_blank" rel="noopener">นำทาง Maps</a>
+          <button id="btn-close" type="button">ปิด</button>
+        </div>
       </div>
     </div>
 
