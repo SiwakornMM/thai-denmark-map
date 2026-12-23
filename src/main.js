@@ -153,9 +153,10 @@ btnLogin.onclick = async () => {
   }
 };
 
-function readFormValues() {
-  const name = document.getElementById('inp-name').value.trim();
-  const status = document.getElementById('sel-status').value;
+function readFormValues(fallbackName = '') {
+  const rawName = document.getElementById('inp-name').value.trim();
+  const name = rawName || fallbackName;
+  const status = document.getElementById('sel-status').value || 'unknown';
   const notes = document.getElementById('inp-notes').value.trim();
   const products = Array.from(document.querySelectorAll('.prod:checked')).map((el) => el.value);
   return { name, status, notes, products };
@@ -163,8 +164,7 @@ function readFormValues() {
 
 async function saveExistingOutlet() {
   if (!currentUser || !editingId) return alert('กรุณาเลือกหมุดร้านก่อน');
-  const { name, status, notes, products } = readFormValues();
-  if (!name) return alert('กรุณากรอกชื่อร้าน');
+  const { name, status, notes, products } = readFormValues('ร้านค้าไม่ระบุชื่อ');
 
   const { data, error } = await supabase
     .from('outlets')
@@ -193,12 +193,13 @@ async function saveExistingOutlet() {
   panel.style.display = 'none';
 }
 
-async function saveNewOutlet() {
+async function saveNewOutlet(coords = null) {
   if (!currentUser) return alert('กรุณาล็อกอินก่อน');
-  const { name, status, notes, products } = readFormValues();
-  if (!name) return alert('กรุณากรอกชื่อร้าน');
+  const center = map.getCenter();
+  const targetCoords = coords || draftCoords || { lat: center.lat, lng: center.lng };
+  const defaultName = `จุดสำรวจ (${targetCoords.lat.toFixed(4)}, ${targetCoords.lng.toFixed(4)})`;
+  const { name, status, notes, products } = readFormValues(defaultName);
 
-  const coords = draftCoords || map.getCenter();
   const { data, error } = await supabase
     .from('outlets')
     .insert({
@@ -206,7 +207,7 @@ async function saveNewOutlet() {
       status,
       products,
       notes,
-      geom: `POINT(${coords.lng} ${coords.lat})`,
+      geom: `POINT(${targetCoords.lng} ${targetCoords.lat})`,
       updated_by: currentUser.email,
     })
     .select()
@@ -225,8 +226,11 @@ async function saveNewOutlet() {
   panel.style.display = 'none';
 }
 
-// ปุ่มบันทึกในแผง: แยกชัดเจนตามโหมด (แก้ไขเดิม vs เพิ่มใหม่)
 btnSave.onclick = async () => {
+  if (!currentUser) return alert('กรุณาล็อกอินก่อน');
+  const rawName = document.getElementById('inp-name').value.trim();
+  if (!editingId && !rawName) return alert('กรุณากรอกชื่อร้าน');
+
   if (editingId) {
     await saveExistingOutlet();
   } else {
@@ -234,19 +238,14 @@ btnSave.onclick = async () => {
   }
 };
 
-// ปุ่มบันทึกบนแถบด้านบน: บันทึกเฉพาะกรณีที่กำลังเปิดแผงอยู่ (ถ้ายังไม่เปิดจะเปิดฟอร์มร้านใหม่ให้ก่อน)
+// ปุ่มบันทึกด้านบน: กดแล้วบันทึกได้ทันทีโดยไม่ต้องกดเพิ่มร้านใหม่ก่อน
 if (btnTopSave) {
   btnTopSave.onclick = async () => {
     if (!currentUser) return alert('กรุณาล็อกอินก่อน');
-    if (panel.style.display === 'none') {
-      const center = map.getCenter();
-      openPanel(null, { lat: center.lat, lng: center.lng });
-      return;
-    }
     if (editingId) {
       await saveExistingOutlet();
     } else {
-      await saveNewOutlet();
+      await saveNewOutlet(map.getCenter());
     }
   };
 }
