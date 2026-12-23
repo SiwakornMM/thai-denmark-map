@@ -89,6 +89,7 @@ function upsertMarker(outlet) {
 function syncPanelButtons() {
   if (btnSave) {
     btnSave.style.display = currentUser ? 'inline-block' : 'none';
+    btnSave.textContent = editingId ? 'บันทึกการแก้ไข' : 'บันทึกร้านใหม่';
   }
   if (btnDelete) {
     btnDelete.style.display = editingId && currentUser ? 'inline-block' : 'none';
@@ -152,61 +153,103 @@ btnLogin.onclick = async () => {
   }
 };
 
-async function handleSave() {
-  if (!currentUser) return alert('กรุณาล็อกอินก่อน');
-
-  if (panel.style.display === 'none' && !editingId) {
-    const center = map.getCenter();
-    openPanel(null, { lat: center.lat, lng: center.lng });
-    return;
-  }
-
+function readFormValues() {
   const name = document.getElementById('inp-name').value.trim();
-  if (!name) return alert('กรุณากรอกชื่อร้าน');
-
   const status = document.getElementById('sel-status').value;
   const notes = document.getElementById('inp-notes').value.trim();
   const products = Array.from(document.querySelectorAll('.prod:checked')).map((el) => el.value);
+  return { name, status, notes, products };
+}
 
-  if (editingId) {
-    const { data, error } = await supabase
-      .from('outlets')
-      .update({ name, status, products, notes, updated_by: currentUser.email, updated_at: new Date().toISOString() })
-      .eq('id', editingId)
-      .select()
-      .single();
-    if (error) return alert('บันทึกไม่สำเร็จ (ตรวจสิทธิ์บัญชีใน allowed_editors): ' + error.message);
+async function saveExistingOutlet() {
+  if (!currentUser || !editingId) return alert('กรุณาเลือกหมุดร้านก่อน');
+  const { name, status, notes, products } = readFormValues();
+  if (!name) return alert('กรุณากรอกชื่อร้าน');
 
-    await supabase.from('outlet_logs').insert({
-      outlet_id: data.id, status, products, notes, editor_email: currentUser.email,
-    });
-  } else {
-    if (!draftCoords) {
-      const center = map.getCenter();
-      draftCoords = { lat: center.lat, lng: center.lng };
-    }
+  const { data, error } = await supabase
+    .from('outlets')
+    .update({
+      name,
+      status,
+      products,
+      notes,
+      updated_by: currentUser.email,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', editingId)
+    .select()
+    .single();
 
-    const { data, error } = await supabase
-      .from('outlets')
-      .insert({
-        name, status, products, notes,
-        geom: `POINT(${draftCoords.lng} ${draftCoords.lat})`,
-        updated_by: currentUser.email,
-      })
-      .select()
-      .single();
-    if (error) return alert('เพิ่มร้านไม่สำเร็จ: ' + error.message);
+  if (error) return alert('บันทึกการแก้ไขไม่สำเร็จ: ' + error.message);
 
-    await supabase.from('outlet_logs').insert({
-      outlet_id: data.id, status, products, notes, editor_email: currentUser.email,
-    });
-  }
+  await supabase.from('outlet_logs').insert({
+    outlet_id: data.id,
+    status,
+    products,
+    notes,
+    editor_email: currentUser.email,
+  });
 
   panel.style.display = 'none';
 }
 
-btnSave.onclick = handleSave;
-if (btnTopSave) btnTopSave.onclick = handleSave;
+async function saveNewOutlet() {
+  if (!currentUser) return alert('กรุณาล็อกอินก่อน');
+  const { name, status, notes, products } = readFormValues();
+  if (!name) return alert('กรุณากรอกชื่อร้าน');
+
+  const coords = draftCoords || map.getCenter();
+  const { data, error } = await supabase
+    .from('outlets')
+    .insert({
+      name,
+      status,
+      products,
+      notes,
+      geom: `POINT(${coords.lng} ${coords.lat})`,
+      updated_by: currentUser.email,
+    })
+    .select()
+    .single();
+
+  if (error) return alert('บันทึกร้านใหม่ไม่สำเร็จ: ' + error.message);
+
+  await supabase.from('outlet_logs').insert({
+    outlet_id: data.id,
+    status,
+    products,
+    notes,
+    editor_email: currentUser.email,
+  });
+
+  panel.style.display = 'none';
+}
+
+// ปุ่มบันทึกในแผง: แยกชัดเจนตามโหมด (แก้ไขเดิม vs เพิ่มใหม่)
+btnSave.onclick = async () => {
+  if (editingId) {
+    await saveExistingOutlet();
+  } else {
+    await saveNewOutlet();
+  }
+};
+
+// ปุ่มบันทึกบนแถบด้านบน: บันทึกเฉพาะกรณีที่กำลังเปิดแผงอยู่ (ถ้ายังไม่เปิดจะเปิดฟอร์มร้านใหม่ให้ก่อน)
+if (btnTopSave) {
+  btnTopSave.onclick = async () => {
+    if (!currentUser) return alert('กรุณาล็อกอินก่อน');
+    if (panel.style.display === 'none') {
+      const center = map.getCenter();
+      openPanel(null, { lat: center.lat, lng: center.lng });
+      return;
+    }
+    if (editingId) {
+      await saveExistingOutlet();
+    } else {
+      await saveNewOutlet();
+    }
+  };
+}
 
 if (btnDelete) {
   btnDelete.onclick = async () => {
