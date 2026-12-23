@@ -195,8 +195,9 @@ async function saveExistingOutlet() {
 
 async function saveNewOutlet(coords = null) {
   if (!currentUser) return alert('กรุณาล็อกอินก่อน');
-  const center = map.getCenter();
-  const targetCoords = coords || draftCoords || { lat: center.lat, lng: center.lng };
+  const targetCoords = coords || draftCoords;
+  if (!targetCoords) return alert('กรุณาแตะเลือกตำแหน่งบนแผนที่ก่อน');
+
   const defaultName = `จุดสำรวจ (${targetCoords.lat.toFixed(4)}, ${targetCoords.lng.toFixed(4)})`;
   const { name, status, notes, products } = readFormValues(defaultName);
 
@@ -223,6 +224,7 @@ async function saveNewOutlet(coords = null) {
     editor_email: currentUser.email,
   });
 
+  draftCoords = null;
   panel.style.display = 'none';
 }
 
@@ -238,14 +240,18 @@ btnSave.onclick = async () => {
   }
 };
 
-// ปุ่มบันทึกด้านบน: กดแล้วบันทึกได้ทันทีโดยไม่ต้องกดเพิ่มร้านใหม่ก่อน
+// ปุ่มบันทึกด้านบน: บันทึกเฉพาะกรณีที่เปิดแผงอยู่แล้ว ไม่แอบสร้างหมุดใหม่เอง
 if (btnTopSave) {
   btnTopSave.onclick = async () => {
     if (!currentUser) return alert('กรุณาล็อกอินก่อน');
+    const panelVisible = panel && panel.style.display !== 'none';
+
     if (editingId) {
       await saveExistingOutlet();
+    } else if (panelVisible && draftCoords) {
+      await saveNewOutlet(draftCoords);
     } else {
-      await saveNewOutlet(map.getCenter());
+      alert('ยังไม่ได้เลือกร้านที่จะบันทึก (กดที่หมุดเพื่อแก้ไข หรือกด + เพิ่มร้านก่อน)');
     }
   };
 }
