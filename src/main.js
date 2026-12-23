@@ -44,6 +44,7 @@ let editingId = null;
 const panel = document.getElementById('panel');
 const btnAdd = document.getElementById('btn-add');
 const btnLogin = document.getElementById('btn-login');
+const btnDelete = document.getElementById('btn-delete');
 const userLabel = document.getElementById('user-label');
 
 function makeIcon(status) {
@@ -53,6 +54,15 @@ function makeIcon(status) {
     iconSize: [16, 16],
     html: `<div style="width:16px;height:16px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>`,
   });
+}
+
+function removeMarker(id) {
+  const numId = Number(id);
+  const key = markers.has(numId) ? numId : id;
+  if (!markers.has(key)) return;
+  const m = markers.get(key);
+  cluster.removeLayer(m);
+  markers.delete(key);
 }
 
 function upsertMarker(outlet) {
@@ -94,6 +104,10 @@ function openPanel(outlet, coords = null) {
     gmaps.style.display = 'inline';
   } else {
     gmaps.style.display = 'none';
+  }
+
+  if (btnDelete) {
+    btnDelete.style.display = editingId && currentUser ? 'inline-block' : 'none';
   }
 
   panel.style.display = 'block';
@@ -171,6 +185,28 @@ document.getElementById('btn-save').onclick = async () => {
   panel.style.display = 'none';
 };
 
+if (btnDelete) {
+  btnDelete.onclick = async () => {
+    if (!currentUser || !editingId) return alert('กรุณาล็อกอินก่อน');
+    const targetId = editingId;
+    const name = document.getElementById('inp-name').value.trim() || 'ร้านนี้';
+    if (!confirm(`ยืนยันลบหมุด "${name}" ถาวรใช่หรือไม่?`)) return;
+
+    const { error } = await supabase
+      .from('outlets')
+      .delete()
+      .eq('id', targetId);
+
+    if (error) {
+      return alert('ลบไม่สำเร็จ (ตรวจสิทธิ์บัญชีใน allowed_editors): ' + error.message);
+    }
+
+    removeMarker(targetId);
+    editingId = null;
+    panel.style.display = 'none';
+  };
+}
+
 async function loadInitialOutlets() {
   const { data, error } = await supabase.from('outlets').select('*').limit(5000);
   if (error) return console.error(error);
@@ -188,11 +224,19 @@ supabase.auth.onAuthStateChange((_event, session) => {
     btnLogin.textContent = 'ล็อกอิน Google';
     btnAdd.disabled = true;
   }
+  if (btnDelete) {
+    btnDelete.style.display = editingId && currentUser ? 'inline-block' : 'none';
+  }
 });
 
 supabase
   .channel('outlets-realtime')
   .on('postgres_changes', { event: '*', schema: 'public', table: 'outlets' }, (payload) => {
+    if (payload.eventType === 'DELETE') {
+      const deletedId = payload.old?.id;
+      if (deletedId != null) removeMarker(deletedId);
+      return;
+    }
     if (payload.new) upsertMarker(payload.new);
   })
   .subscribe();
