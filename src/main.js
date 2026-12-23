@@ -42,6 +42,7 @@ let draftCoords = null;
 let editingId = null;
 
 const panel = document.getElementById('panel');
+const btnPin = document.getElementById('btn-pin');
 const btnAdd = document.getElementById('btn-add');
 const btnLogin = document.getElementById('btn-login');
 const btnSave = document.getElementById('btn-save');
@@ -127,6 +128,16 @@ document.getElementById('btn-close').onclick = () => {
 document.getElementById('btn-locate').onclick = () => {
   map.locate({ setView: true, maxZoom: 16, enableHighAccuracy: true });
 };
+
+if (btnPin) {
+  btnPin.onclick = () => {
+    if (!currentUser) return alert('กรุณาล็อกอินก่อน');
+    addMode = false;
+    btnAdd.textContent = '+ เพิ่มร้าน';
+    const center = map.getCenter();
+    openPanel(null, { lat: center.lat, lng: center.lng });
+  };
+}
 
 btnAdd.onclick = () => {
   addMode = !addMode;
@@ -226,10 +237,12 @@ supabase.auth.onAuthStateChange((_event, session) => {
     userLabel.textContent = currentUser.email;
     btnLogin.textContent = 'ออกจากระบบ';
     btnAdd.disabled = false;
+    if (btnPin) btnPin.disabled = false;
   } else {
     userLabel.textContent = 'โหมดดูอย่างเดียว';
     btnLogin.textContent = 'ล็อกอิน Google';
     btnAdd.disabled = true;
+    if (btnPin) btnPin.disabled = true;
   }
   syncPanelButtons();
 });
