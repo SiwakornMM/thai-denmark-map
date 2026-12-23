@@ -4,6 +4,31 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>แผนที่จุดจำหน่ายนมไทย-เดนมาร์ค (อ.ส.ค.)</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      #topbar {
+        height: 52px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        box-sizing: border-box;
+        background: #fff;
+        border-bottom: 1px solid #e5e7eb;
+      }
+      #map {
+        height: calc(100vh - 52px);
+        width: 100%;
+      }
+    </style>
   </head>
   <body>
     <div id="topbar">
@@ -13,7 +38,7 @@
       <span id="user-label">โหมดดูอย่างเดียว</span>
     </div>
 
-    <div id="map" style="height: calc(100vh - 52px); width: 100%;"></div>
+    <div id="map"></div>
 
     <div id="panel" style="display:none; position:fixed; bottom:0; left:0; right:0; max-height:60vh; overflow-y:auto; background:#fff; padding:16px; box-shadow:0 -4px 16px rgba(0,0,0,.15); z-index:1000;">
       <h3 id="panel-title" style="margin-top:0;">รายละเอียดร้าน</h3>
