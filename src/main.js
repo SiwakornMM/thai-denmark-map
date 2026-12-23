@@ -29,6 +29,9 @@ const THAILAND_BOUNDS = L.latLngBounds(
   [20.6, 105.8]
 );
 
+const MAX_INITIAL_OUTLETS = 10000;
+const PAGE_SIZE = 1000;
+
 const map = L.map('map', {
   preferCanvas: true,
   maxBounds: THAILAND_BOUNDS,
@@ -69,6 +72,26 @@ const btnSave = document.getElementById('btn-save');
 const btnDelete = document.getElementById('btn-delete');
 const userLabel = document.getElementById('user-label');
 
+function extractCoords(outlet) {
+  if (typeof outlet?.lat === 'number' && typeof outlet?.lng === 'number') {
+    return { lat: outlet.lat, lng: outlet.lng };
+  }
+  const geom = outlet?.geom;
+  if (geom && typeof geom === 'object' && Array.isArray(geom.coordinates)) {
+    const [lng, lat] = geom.coordinates;
+    if (typeof lat === 'number' && typeof lng === 'number') {
+      return { lat, lng };
+    }
+  }
+  if (typeof geom === 'string') {
+    const match = geom.match(/POINT\s*\(\s*([-\d.]+)\s+([-\d.]+)\s*\)/i);
+    if (match) {
+      return { lng: Number(match[1]), lat: Number(match[2]) };
+    }
+  }
+  return null;
+}
+
 function makeIcon(status) {
   const color = STATUS_COLOR[status] || STATUS_COLOR.unknown;
   return L.divIcon({
@@ -88,21 +111,25 @@ function removeMarker(id) {
 }
 
 function upsertMarker(outlet) {
-  if (outlet.lat == null || outlet.lng == null) return;
-  const icon = makeIcon(outlet.status);
-  if (markers.has(outlet.id)) {
-    const m = markers.get(outlet.id);
-    m.setLatLng([outlet.lat, outlet.lng]);
+  const coords = extractCoords(outlet);
+  if (!coords) return;
+
+  const normalized = { ...outlet, lat: coords.lat, lng: coords.lng };
+  const icon = makeIcon(normalized.status);
+
+  if (markers.has(normalized.id)) {
+    const m = markers.get(normalized.id);
+    m.setLatLng([coords.lat, coords.lng]);
     m.setIcon(icon);
-    m.data = outlet;
+    m.data = normalized;
   } else {
-    const m = L.marker([outlet.lat, outlet.lng], { icon });
-    m.data = outlet;
+    const m = L.marker([coords.lat, coords.lng], { icon });
+    m.data = normalized;
     m.on('click', (e) => {
       L.DomEvent.stopPropagation(e);
       openPanel(m.data);
     });
-    markers.set(outlet.id, m);
+    markers.set(normalized.id, m);
     cluster.addLayer(m);
   }
 }
@@ -159,7 +186,7 @@ function syncPanelButtons() {
 function openPanel(outlet, coords = null) {
   activeOutlet = outlet || null;
   editingId = outlet?.id || null;
-  draftCoords = coords || (outlet ? { lat: outlet.lat, lng: outlet.lng } : null);
+  draftCoords = coords || extractCoords(outlet);
 
   renderViewCard(outlet, draftCoords);
 
@@ -340,9 +367,30 @@ if (btnDelete) {
 }
 
 async function loadInitialOutlets() {
-  const { data, error } = await supabase.from('outlets').select('*').limit(5000);
-  if (error) return console.error(error);
-  data.forEach(upsertMarker);
+  let offset = 0;
+  let totalLoaded = 0;
+
+  while (totalLoaded < MAX_INITIAL_OUTLETS) {
+    const end = Math.min(offset + PAGE_SIZE - 1, MAX_INITIAL_OUTLETS - 1);
+    const { data, error } = await supabase
+      .from('outlets')
+      .select('*')
+      .order('id', { ascending: true })
+      .range(offset, end);
+
+    if (error) {
+      console.error(error);
+      break;
+    }
+    if (!data || data.length === 0) break;
+
+    data.forEach(upsertMarker);
+    totalLoaded += data.length;
+
+    if (data.length < PAGE_SIZE) break;
+    offset += PAGE_SIZE;
+  }
+
   setTimeout(() => map.invalidateSize(), 200);
 }
 
