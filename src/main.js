@@ -1,3 +1,15 @@
+const panel = document.getElementById('panel');
+const btnAdd = document.getElementById('btn-add');
+const btnLogin = document.getElementById('btn-login');
+const btnSave = document.getElementById('btn-save');
+const btnDelete = document.getElementById('btn-delete');
+const userLabel = document.getElementById('user-label');
+
+function syncPanelButtons() {
+  if (btnSave) btnSave.style.display = currentUser ? 'inline-block' : 'none';
+  if (btnDelete) btnDelete.style.display = editingId && currentUser ? 'inline-block' : 'none';
+}
+
 if (btnDelete) {
   btnDelete.onclick = async () => {
     if (!currentUser || !editingId) return alert('กรุณาล็อกอินก่อน');
