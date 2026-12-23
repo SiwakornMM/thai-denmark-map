@@ -1,0 +1,200 @@
+import { createClient } from '@supabase/supabase-js';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import 'leaflet.markercluster/dist/MarkerCluster.css';
+import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
+import 'leaflet.markercluster';
+
+const supabase = createClient(
+  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env.VITE_SUPABASE_ANON_KEY
+);
+
+const STATUS_COLOR = {
+  available: '#16a34a',
+  out_of_stock: '#eab308',
+  not_sold: '#dc2626',
+  unknown: '#9ca3af',
+};
+
+const map = L.map('map', { preferCanvas: true }).setView([14.529, 100.91], 11);
+
+const esriLayer = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 19, attribution: 'Tiles © Esri' }
+);
+const osmFallback = L.tileLayer(
+  'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  { maxZoom: 19, attribution: '© OpenStreetMap' }
+);
+esriLayer.addTo(map);
+esriLayer.on('tileerror', () => {
+  if (!map.hasLayer(osmFallback)) osmFallback.addTo(map);
+});
+
+const cluster = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 50 });
+map.addLayer(cluster);
+const markers = new Map();
+
+let currentUser = null;
+let addMode = false;
+let draftCoords = null;
+let editingId = null;
+
+const panel = document.getElementById('panel');
+const btnAdd = document.getElementById('btn-add');
+const btnLogin = document.getElementById('btn-login');
+const userLabel = document.getElementById('user-label');
+
+function makeIcon(status) {
+  const color = STATUS_COLOR[status] || STATUS_COLOR.unknown;
+  return L.divIcon({
+    className: '',
+    iconSize: [16, 16],
+    html: `<div style="width:16px;height:16px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>`,
+  });
+}
+
+function upsertMarker(outlet) {
+  const icon = makeIcon(outlet.status);
+  if (markers.has(outlet.id)) {
+    const m = markers.get(outlet.id);
+    m.setLatLng([outlet.lat, outlet.lng]);
+    m.setIcon(icon);
+    m.data = outlet;
+  } else {
+    const m = L.marker([outlet.lat, outlet.lng], { icon });
+    m.data = outlet;
+    m.on('click', (e) => {
+      L.DomEvent.stopPropagation(e);
+      openPanel(m.data);
+    });
+    markers.set(outlet.id, m);
+    cluster.addLayer(m);
+  }
+}
+
+function openPanel(outlet, coords = null) {
+  editingId = outlet?.id || null;
+  draftCoords = coords || (outlet ? { lat: outlet.lat, lng: outlet.lng } : null);
+
+  document.getElementById('panel-title').textContent = editingId ? 'อัปเดตสถานะร้าน' : 'เพิ่มร้านค้าใหม่';
+  document.getElementById('inp-name').value = outlet?.name || '';
+  document.getElementById('sel-status').value = outlet?.status || 'unknown';
+  document.getElementById('inp-notes').value = outlet?.notes || '';
+
+  const selected = new Set(outlet?.products || []);
+  document.querySelectorAll('.prod').forEach((cb) => {
+    cb.checked = selected.has(cb.value);
+  });
+
+  const gmaps = document.getElementById('btn-gmaps');
+  if (draftCoords) {
+    gmaps.href = `https://www.google.com/maps/dir/?api=1&destination=${draftCoords.lat},${draftCoords.lng}`;
+    gmaps.style.display = 'inline';
+  } else {
+    gmaps.style.display = 'none';
+  }
+
+  panel.style.display = 'block';
+}
+
+document.getElementById('btn-close').onclick = () => {
+  panel.style.display = 'none';
+};
+
+document.getElementById('btn-locate').onclick = () => {
+  map.locate({ setView: true, maxZoom: 16, enableHighAccuracy: true });
+};
+
+btnAdd.onclick = () => {
+  addMode = !addMode;
+  btnAdd.textContent = addMode ? 'แตะบนแผนที่เพื่อปักหมุด...' : '+ เพิ่มร้าน';
+};
+
+map.on('click', (e) => {
+  if (!addMode || !currentUser) return;
+  addMode = false;
+  btnAdd.textContent = '+ เพิ่มร้าน';
+  openPanel(null, { lat: e.latlng.lat, lng: e.latlng.lng });
+});
+
+btnLogin.onclick = async () => {
+  if (currentUser) {
+    await supabase.auth.signOut();
+  } else {
+    await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    });
+  }
+};
+
+document.getElementById('btn-save').onclick = async () => {
+  if (!currentUser) return alert('กรุณาล็อกอินก่อน');
+  const name = document.getElementById('inp-name').value.trim();
+  if (!name) return alert('กรุณากรอกชื่อร้าน');
+
+  const status = document.getElementById('sel-status').value;
+  const notes = document.getElementById('inp-notes').value.trim();
+  const products = Array.from(document.querySelectorAll('.prod:checked')).map((el) => el.value);
+
+  if (editingId) {
+    const { data, error } = await supabase
+      .from('outlets')
+      .update({ name, status, products, notes, updated_by: currentUser.email, updated_at: new Date().toISOString() })
+      .eq('id', editingId)
+      .select()
+      .single();
+    if (error) return alert('บันทึกไม่สำเร็จ (ตรวจสิทธิ์บัญชีใน allowed_editors): ' + error.message);
+
+    await supabase.from('outlet_logs').insert({
+      outlet_id: data.id, status, products, notes, editor_email: currentUser.email,
+    });
+  } else {
+    const { data, error } = await supabase
+      .from('outlets')
+      .insert({
+        name, status, products, notes,
+        geom: `POINT(${draftCoords.lng} ${draftCoords.lat})`,
+        updated_by: currentUser.email,
+      })
+      .select()
+      .single();
+    if (error) return alert('เพิ่มร้านไม่สำเร็จ: ' + error.message);
+
+    await supabase.from('outlet_logs').insert({
+      outlet_id: data.id, status, products, notes, editor_email: currentUser.email,
+    });
+  }
+
+  panel.style.display = 'none';
+};
+
+async function loadInitialOutlets() {
+  const { data, error } = await supabase.from('outlets').select('*').limit(5000);
+  if (error) return console.error(error);
+  data.forEach(upsertMarker);
+}
+
+supabase.auth.onAuthStateChange((_event, session) => {
+  currentUser = session?.user || null;
+  if (currentUser) {
+    userLabel.textContent = currentUser.email;
+    btnLogin.textContent = 'ออกจากระบบ';
+    btnAdd.disabled = false;
+  } else {
+    userLabel.textContent = 'โหมดดูอย่างเดียว';
+    btnLogin.textContent = 'ล็อกอิน Google';
+    btnAdd.disabled = true;
+  }
+});
+
+supabase
+  .channel('outlets-realtime')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'outlets' }, (payload) => {
+    if (payload.new) upsertMarker(payload.new);
+  })
+  .subscribe();
+
+loadInitialOutlets();
