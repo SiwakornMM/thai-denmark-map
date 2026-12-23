@@ -17,7 +17,18 @@ const STATUS_COLOR = {
   unknown: '#9ca3af',
 };
 
-const map = L.map('map', { preferCanvas: true }).setView([14.529, 100.91], 11);
+const THAILAND_BOUNDS = L.latLngBounds(
+  [5.5, 97.3],
+  [20.6, 105.8]
+);
+
+const map = L.map('map', {
+  preferCanvas: true,
+  maxBounds: THAILAND_BOUNDS,
+  maxBoundsViscosity: 1.0,
+  minZoom: 6,
+  maxZoom: 19,
+}).setView([14.529, 100.91], 11);
 
 const esriLayer = L.tileLayer(
   'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
@@ -121,8 +132,16 @@ document.getElementById('btn-close').onclick = () => {
 };
 
 document.getElementById('btn-locate').onclick = () => {
-  map.locate({ setView: true, maxZoom: 16, enableHighAccuracy: true });
+  map.locate({ setView: false, maxZoom: 16, enableHighAccuracy: true });
 };
+
+map.on('locationfound', (e) => {
+  if (THAILAND_BOUNDS.contains(e.latlng)) {
+    map.setView(e.latlng, 16);
+  } else {
+    alert('ตำแหน่งปัจจุบันอยู่นอกขอบเขตประเทศไทย');
+  }
+});
 
 btnAdd.onclick = () => {
   addMode = !addMode;
@@ -131,6 +150,9 @@ btnAdd.onclick = () => {
 
 map.on('click', (e) => {
   if (!addMode || !currentUser) return;
+  if (!THAILAND_BOUNDS.contains(e.latlng)) {
+    return alert('กรุณาปักหมุดภายในขอบเขตประเทศไทย');
+  }
   addMode = false;
   btnAdd.textContent = '+ เพิ่มร้าน';
   openPanel(null, { lat: e.latlng.lat, lng: e.latlng.lng });
@@ -151,6 +173,10 @@ async function saveNow() {
   if (!currentUser) return alert('กรุณาล็อกอินก่อน');
 
   const coords = draftCoords || map.getCenter();
+  if (!editingId && !THAILAND_BOUNDS.contains(coords)) {
+    return alert('ตำแหน่งอยู่นอกขอบเขตประเทศไทย');
+  }
+
   const name = document.getElementById('inp-name').value.trim();
   if (!name) return alert('กรุณากรอกชื่อร้าน');
 
