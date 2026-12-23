@@ -43,7 +43,6 @@ let editingId = null;
 
 const panel = document.getElementById('panel');
 const btnAdd = document.getElementById('btn-add');
-const btnTopSave = document.getElementById('btn-top-save');
 const btnLogin = document.getElementById('btn-login');
 const btnSave = document.getElementById('btn-save');
 const btnDelete = document.getElementById('btn-delete');
@@ -149,10 +148,12 @@ btnLogin.onclick = async () => {
 };
 
 async function saveNow() {
-  if (!currentUser) return;
+  if (!currentUser) return alert('กรุณาล็อกอินก่อน');
 
   const coords = draftCoords || map.getCenter();
-  const name = document.getElementById('inp-name').value.trim() || 'จุดสำรวจ';
+  const name = document.getElementById('inp-name').value.trim();
+  if (!name) return alert('กรุณากรอกชื่อร้าน');
+
   const status = document.getElementById('sel-status').value || 'unknown';
   const notes = document.getElementById('inp-notes').value.trim();
   const products = Array.from(document.querySelectorAll('.prod:checked')).map((el) => el.value);
@@ -171,7 +172,7 @@ async function saveNow() {
       .eq('id', editingId)
       .select()
       .single();
-    if (error) return console.error(error);
+    if (error) return alert('บันทึกไม่สำเร็จ: ' + error.message);
 
     await supabase.from('outlet_logs').insert({
       outlet_id: data.id,
@@ -193,7 +194,7 @@ async function saveNow() {
       })
       .select()
       .single();
-    if (error) return console.error(error);
+    if (error) return alert('เพิ่มร้านไม่สำเร็จ: ' + error.message);
 
     await supabase.from('outlet_logs').insert({
       outlet_id: data.id,
@@ -209,20 +210,36 @@ async function saveNow() {
 }
 
 if (btnSave) btnSave.onclick = saveNow;
-if (btnTopSave) btnTopSave.onclick = saveNow;
 
 if (btnDelete) {
   btnDelete.onclick = async () => {
-    if (!currentUser || !editingId) return;
+    if (!currentUser || !editingId) return alert('กรุณาล็อกอินก่อน');
     const targetId = editingId;
     const name = document.getElementById('inp-name').value.trim() || 'ร้านนี้';
+    const products = Array.from(document.querySelectorAll('.prod:checked')).map((el) => el.value);
+    const notes = document.getElementById('inp-notes').value.trim();
     if (!confirm(`ยืนยันลบหมุด "${name}" ถาวรใช่หรือไม่?`)) return;
+
+    // บันทึกประวัติการลบลง outlet_logs ก่อนลบแถวใน outlets
+    const { error: logError } = await supabase.from('outlet_logs').insert({
+      outlet_id: targetId,
+      status: 'deleted',
+      products,
+      notes: notes ? `ลบหมุด (${name}): ${notes}` : `ลบหมุด (${name})`,
+      editor_email: currentUser.email,
+    });
+    if (logError) {
+      return alert('บันทึกประวัติการลบไม่สำเร็จ: ' + logError.message);
+    }
 
     const { error } = await supabase
       .from('outlets')
       .delete()
       .eq('id', targetId);
-    if (error) return console.error(error);
+
+    if (error) {
+      return alert('ลบไม่สำเร็จ (ตรวจสิทธิ์บัญชีใน allowed_editors): ' + error.message);
+    }
 
     removeMarker(targetId);
     editingId = null;
@@ -242,12 +259,10 @@ supabase.auth.onAuthStateChange((_event, session) => {
     userLabel.textContent = currentUser.email;
     btnLogin.textContent = 'ออกจากระบบ';
     btnAdd.disabled = false;
-    if (btnTopSave) btnTopSave.disabled = false;
   } else {
     userLabel.textContent = 'โหมดดูอย่างเดียว';
     btnLogin.textContent = 'ล็อกอิน Google';
     btnAdd.disabled = true;
-    if (btnTopSave) btnTopSave.disabled = true;
   }
   syncPanelButtons();
 });
