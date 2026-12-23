@@ -17,6 +17,13 @@ const STATUS_COLOR = {
   unknown: '#9ca3af',
 };
 
+const STATUS_LABEL = {
+  available: '🟢 มีจำหน่าย',
+  out_of_stock: '🟡 สินค้าหมด/ขาดสต็อก',
+  not_sold: '🔴 ยังไม่นำเข้า/ไม่ขาย',
+  unknown: '⚪ ยังไม่เคยสำรวจ',
+};
+
 const THAILAND_BOUNDS = L.latLngBounds(
   [5.5, 97.3],
   [20.6, 105.8]
@@ -51,8 +58,11 @@ let currentUser = null;
 let addMode = false;
 let draftCoords = null;
 let editingId = null;
+let activeOutlet = null;
 
 const panel = document.getElementById('panel');
+const viewCard = document.getElementById('view-card');
+const editForm = document.getElementById('edit-form');
 const btnAdd = document.getElementById('btn-add');
 const btnLogin = document.getElementById('btn-login');
 const btnSave = document.getElementById('btn-save');
@@ -78,6 +88,7 @@ function removeMarker(id) {
 }
 
 function upsertMarker(outlet) {
+  if (outlet.lat == null || outlet.lng == null) return;
   const icon = makeIcon(outlet.status);
   if (markers.has(outlet.id)) {
     const m = markers.get(outlet.id);
@@ -96,14 +107,61 @@ function upsertMarker(outlet) {
   }
 }
 
+function renderViewCard(outlet, coords) {
+  const status = outlet?.status || 'unknown';
+  document.getElementById('view-title').textContent = outlet?.name || 'จุดจำหน่ายไม่ระบุชื่อ';
+  document.getElementById('view-status').textContent = STATUS_LABEL[status] || STATUS_LABEL.unknown;
+
+  document.getElementById('view-updated').textContent = outlet?.updated_at
+    ? `อัปเดตล่าสุด: ${new Date(outlet.updated_at).toLocaleString('th-TH')}`
+    : 'โหมดดูอย่างเดียว (ล็อกอิน Google เพื่อแก้ไขข้อมูล)';
+
+  const prodWrap = document.getElementById('view-products');
+  prodWrap.innerHTML = '';
+  const products = outlet?.products || [];
+  if (products.length > 0) {
+    products.forEach((p) => {
+      const chip = document.createElement('span');
+      chip.className = 'view-chip';
+      chip.textContent = p;
+      prodWrap.appendChild(chip);
+    });
+  } else {
+    const chip = document.createElement('span');
+    chip.className = 'view-chip';
+    chip.textContent = 'ยังไม่ระบุกลุ่มสินค้า';
+    prodWrap.appendChild(chip);
+  }
+
+  document.getElementById('view-notes').textContent =
+    outlet?.notes?.trim() ? outlet.notes : 'ไม่มีหมายเหตุเพิ่มเติม';
+
+  const gmaps = document.getElementById('btn-view-gmaps');
+  if (coords) {
+    gmaps.href = `https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lng}`;
+    gmaps.style.display = 'inline-flex';
+  } else {
+    gmaps.style.display = 'none';
+  }
+}
+
 function syncPanelButtons() {
-  if (btnSave) btnSave.style.display = currentUser ? 'inline-block' : 'none';
-  if (btnDelete) btnDelete.style.display = editingId && currentUser ? 'inline-block' : 'none';
+  const isEditingMode = Boolean(currentUser);
+  if (viewCard) viewCard.style.display = isEditingMode ? 'none' : 'block';
+  if (editForm) editForm.style.display = isEditingMode ? 'block' : 'none';
+  if (btnSave) btnSave.style.display = isEditingMode ? 'inline-block' : 'none';
+  if (btnDelete) btnDelete.style.display = editingId && isEditingMode ? 'inline-block' : 'none';
+  if (!isEditingMode && activeOutlet) {
+    renderViewCard(activeOutlet, draftCoords);
+  }
 }
 
 function openPanel(outlet, coords = null) {
+  activeOutlet = outlet || null;
   editingId = outlet?.id || null;
   draftCoords = coords || (outlet ? { lat: outlet.lat, lng: outlet.lng } : null);
+
+  renderViewCard(outlet, draftCoords);
 
   document.getElementById('panel-title').textContent = editingId ? 'อัปเดตสถานะร้าน' : 'เพิ่มร้านค้าใหม่';
   document.getElementById('inp-name').value = outlet?.name || '';
@@ -118,7 +176,7 @@ function openPanel(outlet, coords = null) {
   const gmaps = document.getElementById('btn-gmaps');
   if (draftCoords) {
     gmaps.href = `https://www.google.com/maps/dir/?api=1&destination=${draftCoords.lat},${draftCoords.lng}`;
-    gmaps.style.display = 'inline';
+    gmaps.style.display = 'inline-flex';
   } else {
     gmaps.style.display = 'none';
   }
@@ -128,6 +186,10 @@ function openPanel(outlet, coords = null) {
 }
 
 document.getElementById('btn-close').onclick = () => {
+  panel.style.display = 'none';
+};
+
+document.getElementById('btn-view-close').onclick = () => {
   panel.style.display = 'none';
 };
 
@@ -278,7 +340,7 @@ if (btnDelete) {
 }
 
 async function loadInitialOutlets() {
-  const { data, error } = await supabase.from('outlets').select('*').limit(10000);
+  const { data, error } = await supabase.from('outlets').select('*').limit(5000);
   if (error) return console.error(error);
   data.forEach(upsertMarker);
   setTimeout(() => map.invalidateSize(), 200);
