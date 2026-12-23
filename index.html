@@ -2,67 +2,409 @@
 <html lang="th">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <link rel="icon" href="data:," />
     <title>แผนที่จุดจำหน่ายนมไทย-เดนมาร์ค (อ.ส.ค.)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
     <style>
+      :root {
+        --td-red: #c8102e;
+        --td-red-dark: #a00d24;
+        --td-blue: #0038a8;
+        --bg-surface: #ffffff;
+        --bg-subtle: #f3f4f6;
+        --text-main: #1f2937;
+        --text-muted: #6b7280;
+        --border: #e5e7eb;
+        --radius: 10px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
       html, body {
         margin: 0;
         padding: 0;
         height: 100%;
-        font-family: system-ui, -apple-system, sans-serif;
+        font-family: 'Prompt', system-ui, -apple-system, sans-serif;
+        color: var(--text-main);
+        background: #eef2f7;
+        overflow: hidden;
       }
+
+      /* Topbar */
       #topbar {
-        height: 52px;
+        height: 60px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0 14px;
+        background: var(--bg-surface);
+        border-bottom: 2px solid var(--td-red);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+        position: relative;
+        z-index: 900;
+      }
+
+      .brand {
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 0 12px;
-        box-sizing: border-box;
-        background: #fff;
-        border-bottom: 1px solid #e5e7eb;
+        font-weight: 600;
+        font-size: 15px;
+        color: var(--td-red);
+        white-space: nowrap;
       }
+
+      .brand-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--td-red);
+        box-shadow: 0 0 0 3px rgba(200, 16, 46, 0.15);
+      }
+
+      .toolbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .toolbar-actions::-webkit-scrollbar {
+        display: none;
+      }
+
+      #topbar button {
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        padding: 7px 12px;
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        background: var(--bg-surface);
+        color: var(--text-main);
+        cursor: pointer;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+      }
+
+      #topbar button:hover:not(:disabled) {
+        background: var(--bg-subtle);
+        transform: translateY(-1px);
+      }
+
+      #topbar button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      #btn-locate {
+        background: #eff6ff !important;
+        border-color: #bfdbfe !important;
+        color: var(--td-blue) !important;
+      }
+
+      #btn-add:not(:disabled) {
+        background: var(--td-red) !important;
+        border-color: var(--td-red) !important;
+        color: #fff !important;
+      }
+      #btn-add:not(:disabled):hover {
+        background: var(--td-red-dark) !important;
+      }
+
+      #user-label {
+        font-size: 12px;
+        color: var(--text-muted);
+        background: var(--bg-subtle);
+        padding: 5px 10px;
+        border-radius: 999px;
+        white-space: nowrap;
+        max-width: 150px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* Map */
       #map {
-        height: calc(100vh - 52px);
+        height: calc(100vh - 60px);
         width: 100%;
         background: #eef2f7;
+      }
+
+      /* Floating Legend */
+      .legend {
+        position: fixed;
+        left: 12px;
+        bottom: 20px;
+        z-index: 800;
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(8px);
+        padding: 10px 12px;
+        border-radius: 12px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+        font-size: 12px;
+        line-height: 1.7;
+        border: 1px solid rgba(255, 255, 255, 0.7);
+      }
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        display: inline-block;
+        border: 1.5px solid #fff;
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+      }
+
+      /* Bottom Sheet Panel */
+      #panel {
+        display: none;
+        position: fixed;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 100%;
+        max-width: 520px;
+        max-height: 75vh;
+        overflow-y: auto;
+        background: var(--bg-surface);
+        padding: 12px 20px 22px;
+        border-radius: 20px 20px 0 0;
+        box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.18);
+        z-index: 1000;
+        animation: slideUp 0.2s ease-out;
+      }
+
+      @keyframes slideUp {
+        from { transform: translate(-50%, 100%); }
+        to { transform: translate(-50%, 0); }
+      }
+
+      .panel-handle {
+        width: 42px;
+        height: 4px;
+        border-radius: 99px;
+        background: #d1d5db;
+        margin: 0 auto 12px;
+      }
+
+      #panel-title {
+        margin: 0 0 14px;
+        font-size: 17px;
+        font-weight: 600;
+        color: var(--text-main);
+      }
+
+      .field {
+        margin-bottom: 12px;
+      }
+
+      .field label.field-label {
+        display: block;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-muted);
+        margin-bottom: 5px;
+      }
+
+      #inp-name,
+      #sel-status,
+      #inp-notes {
+        width: 100%;
+        font-family: inherit;
+        font-size: 14px;
+        padding: 9px 12px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: #fafafa;
+        color: var(--text-main);
+        outline: none;
+        transition: border-color 0.15s;
+      }
+
+      #inp-name:focus,
+      #sel-status:focus,
+      #inp-notes:focus {
+        border-color: var(--td-blue);
+        background: #fff;
+      }
+
+      /* Product Chips */
+      .prod-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .prod-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--bg-subtle);
+        font-size: 13px;
+        cursor: pointer;
+        user-select: none;
+        transition: all 0.15s;
+      }
+
+      .prod-chip:has(input:checked) {
+        background: #eff6ff;
+        border-color: var(--td-blue);
+        color: var(--td-blue);
+        font-weight: 500;
+      }
+
+      .prod-chip input {
+        margin: 0;
+        accent-color: var(--td-blue);
+      }
+
+      /* Panel Buttons */
+      .panel-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+      }
+
+      .panel-actions button,
+      #btn-gmaps {
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        padding: 9px 14px;
+        border-radius: var(--radius);
+        border: none;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: opacity 0.15s;
+      }
+
+      .panel-actions button:hover,
+      #btn-gmaps:hover {
+        opacity: 0.9;
+      }
+
+      #btn-save {
+        background: #16a34a;
+        color: #fff;
+      }
+
+      #btn-delete {
+        display: none;
+        background: #dc2626;
+        color: #fff;
+      }
+
+      #btn-gmaps {
+        background: var(--td-blue);
+        color: #fff;
+      }
+
+      #btn-close {
+        background: var(--bg-subtle);
+        color: var(--text-main);
+        margin-left: auto;
+      }
+
+      @media (max-width: 600px) {
+        .brand span.brand-text {
+          display: none;
+        }
+        #user-label {
+          display: none;
+        }
+        .legend {
+          bottom: 14px;
+          left: 8px;
+          padding: 7px 9px;
+          font-size: 11px;
+        }
       }
     </style>
   </head>
   <body>
     <div id="topbar">
-      <button id="btn-locate" type="button">📍 ใกล้ฉัน</button>
-      <button id="btn-add" type="button" disabled>+ เพิ่มร้าน</button>
-      <button id="btn-login" type="button">ล็อกอิน Google</button>
-      <span id="user-label">โหมดดูอย่างเดียว</span>
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span class="brand-text">ไทย-เดนมาร์ค (อ.ส.ค.)</span>
+      </div>
+      <div class="toolbar-actions">
+        <button id="btn-locate" type="button">📍 ใกล้ฉัน</button>
+        <button id="btn-add" type="button" disabled>+ เพิ่มร้าน</button>
+        <button id="btn-login" type="button">ล็อกอิน Google</button>
+        <span id="user-label">โหมดดูอย่างเดียว</span>
+      </div>
     </div>
 
     <div id="map"></div>
 
-    <div id="panel" style="display:none; position:fixed; bottom:0; left:0; right:0; max-height:60vh; overflow-y:auto; background:#fff; padding:16px; box-shadow:0 -4px 16px rgba(0,0,0,.15); z-index:1000;">
-      <h3 id="panel-title" style="margin-top:0;">รายละเอียดร้าน</h3>
-      <label>ชื่อร้าน: <input id="inp-name" type="text" /></label><br/><br/>
-      <label>สถานะ:
+    <div class="legend" aria-label="คำอธิบายสีหมุด">
+      <div class="legend-item"><span class="dot" style="background:#16a34a"></span> มีจำหน่าย</div>
+      <div class="legend-item"><span class="dot" style="background:#eab308"></span> หมด/ขาดสต็อก</div>
+      <div class="legend-item"><span class="dot" style="background:#dc2626"></span> ไม่ขาย</div>
+      <div class="legend-item"><span class="dot" style="background:#9ca3af"></span> ยังไม่สำรวจ</div>
+    </div>
+
+    <div id="panel">
+      <div class="panel-handle"></div>
+      <h3 id="panel-title">รายละเอียดร้าน</h3>
+
+      <div class="field">
+        <label class="field-label" for="inp-name">ชื่อร้าน</label>
+        <input id="inp-name" type="text" placeholder="เช่น ร้านโชห่วยป้าแดง, 7-Eleven สาขา..." />
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="sel-status">สถานะการจำหน่าย</label>
         <select id="sel-status">
           <option value="available">🟢 มีจำหน่าย</option>
           <option value="out_of_stock">🟡 สินค้าหมด/ขาดสต็อก</option>
           <option value="not_sold">🔴 ยังไม่นำเข้า/ไม่ขาย</option>
           <option value="unknown">⚪ ยังไม่เคยสำรวจ</option>
         </select>
-      </label><br/><br/>
-      <div>
-        <label><input type="checkbox" class="prod" value="UHT" /> UHT</label>
-        <label><input type="checkbox" class="prod" value="พาสเจอร์ไรส์" /> พาสเจอร์ไรส์</label>
-        <label><input type="checkbox" class="prod" value="โยเกิร์ต" /> โยเกิร์ต</label>
-      </div><br/>
-      <label>หมายเหตุ: <input id="inp-notes" type="text" /></label><br/><br/>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <button id="btn-save" type="button" style="background:#16a34a; color:#fff; padding:6px 12px; border:none; border-radius:4px;">บันทึก</button>
-        <button id="btn-delete" type="button" style="display:none; background:#dc2626; color:#fff; padding:6px 12px; border:none; border-radius:4px;">ลบหมุด</button>
-        <a id="btn-gmaps" target="_blank" rel="noopener">เปิด Google Maps นำทาง</a>
+      </div>
+
+      <div class="field">
+        <label class="field-label">กลุ่มสินค้าที่มี</label>
+        <div class="prod-group">
+          <label class="prod-chip"><input type="checkbox" class="prod" value="UHT" /> UHT</label>
+          <label class="prod-chip"><input type="checkbox" class="prod" value="พาสเจอร์ไรส์" /> พาสเจอร์ไรส์</label>
+          <label class="prod-chip"><input type="checkbox" class="prod" value="โยเกิร์ต" /> โยเกิร์ต</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="inp-notes">หมายเหตุ</label>
+        <input id="inp-notes" type="text" placeholder="เช่น เหลือแต่รสจืด, ตู้แช่เสีย..." />
+      </div>
+
+      <div class="panel-actions">
+        <button id="btn-save" type="button">บันทึก</button>
+        <button id="btn-delete" type="button">ลบหมุด</button>
+        <a id="btn-gmaps" target="_blank" rel="noopener">นำทาง Maps</a>
         <button id="btn-close" type="button">ปิด</button>
       </div>
     </div>
