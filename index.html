@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>แผนที่จุดจำหน่ายนมไทย-เดนมาร์ค (อ.ส.ค.)</title>
+  </head>
+  <body>
+    <div id="topbar">
+      <button id="btn-locate">📍 ใกล้ฉัน</button>
+      <button id="btn-add" disabled>+ เพิ่มร้าน</button>
+      <button id="btn-login">ล็อกอิน Google</button>
+      <span id="user-label">โหมดดูอย่างเดียว</span>
+    </div>
+
+    <div id="map" style="height: calc(100vh - 52px); width: 100%;"></div>
+
+    <div id="panel" style="display:none; position:fixed; bottom:0; left:0; right:0; background:#fff; padding:16px; box-shadow:0 -4px 16px rgba(0,0,0,.15); z-index:1000;">
+      <h3 id="panel-title">รายละเอียดร้าน</h3>
+      <label>ชื่อร้าน: <input id="inp-name" type="text" /></label><br/><br/>
+      <label>สถานะ:
+        <select id="sel-status">
+          <option value="available">🟢 มีจำหน่าย</option>
+          <option value="out_of_stock">🟡 สินค้าหมด/ขาดสต็อก</option>
+          <option value="not_sold">🔴 ยังไม่นำเข้า/ไม่ขาย</option>
+          <option value="unknown">⚪ ยังไม่เคยสำรวจ</option>
+        </select>
+      </label><br/><br/>
+      <div>
+        <label><input type="checkbox" class="prod" value="UHT" /> UHT</label>
+        <label><input type="checkbox" class="prod" value="พาสเจอร์ไรส์" /> พาสเจอร์ไรส์</label>
+        <label><input type="checkbox" class="prod" value="โยเกิร์ต" /> โยเกิร์ต</label>
+      </div><br/>
+      <label>หมายเหตุ: <input id="inp-notes" type="text" /></label><br/><br/>
+      <button id="btn-save">บันทึก</button>
+      <a id="btn-gmaps" target="_blank" rel="noopener">เปิด Google Maps นำทาง</a>
+      <button id="btn-close">ปิด</button>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
