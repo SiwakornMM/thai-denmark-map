@@ -44,6 +44,7 @@ let editingId = null;
 const panel = document.getElementById('panel');
 const btnAdd = document.getElementById('btn-add');
 const btnLogin = document.getElementById('btn-login');
+const btnSave = document.getElementById('btn-save');
 const btnDelete = document.getElementById('btn-delete');
 const userLabel = document.getElementById('user-label');
 
@@ -84,6 +85,15 @@ function upsertMarker(outlet) {
   }
 }
 
+function syncPanelButtons() {
+  if (btnSave) {
+    btnSave.style.display = currentUser ? 'inline-block' : 'none';
+  }
+  if (btnDelete) {
+    btnDelete.style.display = editingId && currentUser ? 'inline-block' : 'none';
+  }
+}
+
 function openPanel(outlet, coords = null) {
   editingId = outlet?.id || null;
   draftCoords = coords || (outlet ? { lat: outlet.lat, lng: outlet.lng } : null);
@@ -106,10 +116,7 @@ function openPanel(outlet, coords = null) {
     gmaps.style.display = 'none';
   }
 
-  if (btnDelete) {
-    btnDelete.style.display = editingId && currentUser ? 'inline-block' : 'none';
-  }
-
+  syncPanelButtons();
   panel.style.display = 'block';
 }
 
@@ -144,7 +151,7 @@ btnLogin.onclick = async () => {
   }
 };
 
-document.getElementById('btn-save').onclick = async () => {
+btnSave.onclick = async () => {
   if (!currentUser) return alert('กรุณาล็อกอินก่อน');
   const name = document.getElementById('inp-name').value.trim();
   if (!name) return alert('กรุณากรอกชื่อร้าน');
@@ -224,9 +231,7 @@ supabase.auth.onAuthStateChange((_event, session) => {
     btnLogin.textContent = 'ล็อกอิน Google';
     btnAdd.disabled = true;
   }
-  if (btnDelete) {
-    btnDelete.style.display = editingId && currentUser ? 'inline-block' : 'none';
-  }
+  syncPanelButtons();
 });
 
 supabase
