@@ -15,8 +15,8 @@
 
     <div id="map" style="height: calc(100vh - 52px); width: 100%;"></div>
 
-    <div id="panel" style="display:none; position:fixed; bottom:0; left:0; right:0; background:#fff; padding:16px; box-shadow:0 -4px 16px rgba(0,0,0,.15); z-index:1000;">
-      <h3 id="panel-title">รายละเอียดร้าน</h3>
+    <div id="panel" style="display:none; position:fixed; bottom:0; left:0; right:0; max-height:60vh; overflow-y:auto; background:#fff; padding:16px; box-shadow:0 -4px 16px rgba(0,0,0,.15); z-index:1000;">
+      <h3 id="panel-title" style="margin-top:0;">รายละเอียดร้าน</h3>
       <label>ชื่อร้าน: <input id="inp-name" type="text" /></label><br/><br/>
       <label>สถานะ:
         <select id="sel-status">
@@ -27,6 +27,18 @@
         </select>
       </label><br/><br/>
       <div>
+        <label><input type="checkbox" class="prod" value="UHT" /> UHT</label>
+        <label><input type="checkbox" class="prod" value="พาสเจอร์ไรส์" /> พาสเจอร์ไรส์</label>
+        <label><input type="checkbox" class="prod" value="โยเกิร์ต" /> โยเกิร์ต</label>
+      </div><br/>
+      <label>หมายเหตุ: <input id="inp-notes" type="text" /></label><br/><br/>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button id="btn-save" type="button">บันทึก</button>
+        <button id="btn-delete" type="button" style="display:none; background:#dc2626; color:#fff;">ลบหมุด</button>
+        <a id="btn-gmaps" target="_blank" rel="noopener">เปิด Google Maps นำทาง</a>
+        <button id="btn-close" type="button">ปิด</button>
+      </div>
+    </div>
         <label><input type="checkbox" class="prod" value="UHT" /> UHT</label>
         <label><input type="checkbox" class="prod" value="พาสเจอร์ไรส์" /> พาสเจอร์ไรส์</label>
         <label><input type="checkbox" class="prod" value="โยเกิร์ต" /> โยเกิร์ต</label>
