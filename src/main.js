@@ -119,7 +119,7 @@ function detectStoreTypeFromText(outlet) {
   const text = `${outlet?.name || ''} ${outlet?.notes || ''}`.toLowerCase();
 
   if (
-    /7-?eleven|เซเว่น|lawson|familymart|convenience|มินิมาร์ท|mini\s*mart|โก\s*เฟรช|go\s*fresh|cj|มินิ\s*บิ๊ก\s*ซี|3c\s*happy|\bcp\b|ซีพี\s*เฟรช|cp\s*fresh/i.test(
+    /7-?eleven|เซเว่น|lawson|familymart|convenience|มินิมาร์ท|mini\s*mart|lotus.?s?\s*go|โก\s*เฟรช|go\s*fresh|โลตัส\s*โก|cj|มินิ\s*บิ๊ก\s*ซี|mini\s*big\s*c|3c\s*happy|cp\s*mini|ซีพี\s*มินิ|\bcp\b|ซีพี\s*เฟรช|cp\s*fresh/i.test(
       text
     )
   ) {
@@ -200,14 +200,6 @@ if (inpLng) inpLng.addEventListener('change', () => syncCoordsFromInputs({ panMa
 
 function matchesFilter(outlet) {
   if (!outlet) return false;
-  if (editingId !== null && normalizeId(editingId) === normalizeId(outlet.id)) return true;
-  if (
-    activeOutlet &&
-    normalizeId(activeOutlet.id) === normalizeId(outlet.id) &&
-    panel.style.display === 'block'
-  ) {
-    return true;
-  }
 
   if (activeStatusFilter !== 'all' && (outlet.status || 'unknown') !== activeStatusFilter) {
     return false;
@@ -540,15 +532,15 @@ function openPanel(outlet, coords = null) {
   panel.style.display = 'block';
 }
 
-document.getElementById('btn-close').onclick = () => {
+function closePanel() {
+  activeOutlet = null;
+  editingId = null;
   panel.style.display = 'none';
   applyFiltersToCluster();
-};
+}
 
-document.getElementById('btn-view-close').onclick = () => {
-  panel.style.display = 'none';
-  applyFiltersToCluster();
-};
+document.getElementById('btn-close').onclick = closePanel;
+document.getElementById('btn-view-close').onclick = closePanel;
 
 document.getElementById('btn-locate').onclick = () => {
   map.locate({ setView: false, maxZoom: 16, enableHighAccuracy: true });
@@ -694,8 +686,7 @@ async function saveNow() {
   }
 
   draftCoords = null;
-  panel.style.display = 'none';
-  applyFiltersToCluster();
+  closePanel();
 }
 
 if (btnSave) btnSave.onclick = saveNow;
@@ -735,8 +726,7 @@ if (btnDelete) {
     }
 
     removeMarker(targetId);
-    editingId = null;
-    panel.style.display = 'none';
+    closePanel();
   };
 }
 
