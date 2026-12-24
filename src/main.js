@@ -94,7 +94,7 @@ function normalizeId(id) {
 }
 
 function getPaddedBounds() {
-  return map.getBounds().pad(0.15);
+  return map.getBounds().pad(0.5);
 }
 
 function normalizeProducts(products) {
@@ -708,9 +708,14 @@ async function loadOutletsInCurrentBounds() {
   applyFiltersToCluster();
   updateLegendCounts();
 
-  if (skippedNoCoords > 0) {
-    console.log('skippedNoCoords in bounds:', skippedNoCoords);
-  }
+  console.log('[bounds-load]', {
+    dbRows: rows.length,
+    skippedNoCoords,
+    markersInMemory: markers.size,
+    activeStatusFilter,
+    activeProductFilter,
+    searchQuery,
+  });
 }
 
 function scheduleBoundsLoad() {
