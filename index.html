@@ -423,6 +423,7 @@
       #inp-name,
       #inp-lat,
       #inp-lng,
+      #sel-store-type,
       #sel-status,
       #inp-notes {
         width: 100%;
@@ -440,6 +441,7 @@
       #inp-name:focus,
       #inp-lat:focus,
       #inp-lng:focus,
+      #sel-store-type:focus,
       #sel-status:focus,
       #inp-notes:focus {
         border-color: var(--td-blue);
@@ -608,6 +610,17 @@
         <option value="โยเกิร์ต">โยเกิร์ต</option>
       </select>
 
+      <select id="sel-filter-type" aria-label="กรองตามประเภทร้านค้า">
+        <option value="all">ทุกประเภทร้าน</option>
+        <option value="minimark">🏪 มินิมาร์ท</option>
+        <option value="grocery">🛒 ร้านโชห่วย</option>
+        <option value="mall">🏬 ห้าง / ซูเปอร์ฯ</option>
+        <option value="convenience">⏱️ ร้านสะดวกซื้อ</option>
+        <option value="wholesale">📦 ขายปลีก-ส่ง</option>
+        <option value="milk_outlet">🥛 จุดจำหน่ายนม</option>
+        <option value="other">📌 อื่นๆ</option>
+      </select>
+
       <input id="inp-search" type="search" placeholder="ค้นหาชื่อร้าน / หมายเหตุ..." aria-label="ค้นหาร้าน" />
       <button id="btn-reset-filter" type="button">ล้างตัวกรอง</button>
     </div>
@@ -671,6 +684,19 @@
             <label class="field-label" for="inp-lng">ลองจิจูด (Longitude)</label>
             <input id="inp-lng" type="number" step="any" placeholder="เช่น 101.1950" />
           </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="sel-store-type">ประเภทร้านค้า</label>
+          <select id="sel-store-type">
+            <option value="other">📌 ไม่ระบุ / อื่นๆ</option>
+            <option value="minimark">🏪 มินิมาร์ท</option>
+            <option value="grocery">🛒 ร้านโชห่วย</option>
+            <option value="mall">🏬 ห้าง / ซูเปอร์ฯ</option>
+            <option value="convenience">⏱️ ร้านสะดวกซื้อ</option>
+            <option value="wholesale">📦 ขายปลีก-ส่ง</option>
+            <option value="milk_outlet">🥛 จุดจำหน่ายนม</option>
+          </select>
         </div>
 
         <div class="field">
