@@ -53,7 +53,13 @@ esriLayer.on('tileerror', () => {
   if (!map.hasLayer(osmFallback)) osmFallback.addTo(map);
 });
 
-const cluster = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 50 });
+const cluster = L.markerClusterGroup({
+  chunkedLoading: true,
+  chunkInterval: 100,
+  chunkDelay: 25,
+  maxClusterRadius: 60,
+  removeOutsideVisibleBounds: true,
+});
 map.addLayer(cluster);
 const markers = new Map();
 
@@ -135,6 +141,19 @@ function makeIcon(status) {
   });
 }
 
+function buildMarker(outlet, coords) {
+  const id = normalizeId(outlet.id);
+  const normalized = { ...outlet, id, lat: coords.lat, lng: coords.lng };
+  const icon = makeIcon(normalized.status);
+  const m = L.marker([coords.lat, coords.lng], { icon });
+  m.data = normalized;
+  m.on('click', (e) => {
+    L.DomEvent.stopPropagation(e);
+    openPanel(m.data);
+  });
+  return { id, normalized, icon, marker: m };
+}
+
 function removeMarker(id) {
   const key = normalizeId(id);
   if (!markers.has(key)) return;
@@ -144,7 +163,7 @@ function removeMarker(id) {
   updateLegendCounts();
 }
 
-function upsertMarker(outlet) {
+function upsertMarker(outlet, { updateLegend = true } = {}) {
   const coords = extractCoords(outlet);
   if (!coords) return;
 
@@ -158,17 +177,12 @@ function upsertMarker(outlet) {
     m.setIcon(icon);
     m.data = normalized;
   } else {
-    const m = L.marker([coords.lat, coords.lng], { icon });
-    m.data = normalized;
-    m.on('click', (e) => {
-      L.DomEvent.stopPropagation(e);
-      openPanel(m.data);
-    });
-    markers.set(id, m);
-    cluster.addLayer(m);
+    const { marker } = buildMarker(outlet, coords);
+    markers.set(id, marker);
+    cluster.addLayer(marker);
   }
 
-  updateLegendCounts();
+  if (updateLegend) updateLegendCounts();
 }
 
 function renderViewCard(outlet, coords) {
@@ -413,7 +427,7 @@ async function loadInitialOutlets() {
     const end = Math.min(offset + PAGE_SIZE - 1, MAX_INITIAL_OUTLETS - 1);
     const { data, error } = await supabase
       .from('outlets')
-      .select('*')
+      .select('id,name,status,products,notes,geom,updated_at')
       .order('id', { ascending: true })
       .range(offset, end);
 
@@ -423,9 +437,32 @@ async function loadInitialOutlets() {
     }
     if (!data || data.length === 0) break;
 
-    data.forEach(upsertMarker);
-    totalLoaded += data.length;
+    const batch = [];
+    data.forEach((outlet) => {
+      const coords = extractCoords(outlet);
+      if (!coords) return;
 
+      const id = normalizeId(outlet.id);
+      const normalized = { ...outlet, id, lat: coords.lat, lng: coords.lng };
+      const icon = makeIcon(normalized.status);
+
+      if (markers.has(id)) {
+        const m = markers.get(id);
+        m.setLatLng([coords.lat, coords.lng]);
+        m.setIcon(icon);
+        m.data = normalized;
+      } else {
+        const { marker } = buildMarker(outlet, coords);
+        markers.set(id, marker);
+        batch.push(marker);
+      }
+    });
+
+    if (batch.length > 0) {
+      cluster.addLayers(batch);
+    }
+
+    totalLoaded += data.length;
     if (data.length < PAGE_SIZE) break;
     offset += PAGE_SIZE;
   }
