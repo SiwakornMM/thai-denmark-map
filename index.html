@@ -205,29 +205,101 @@
       }
 
       /* Hover Tooltip */
+      .leaflet-tooltip.outlet-tooltip {
+        padding: 0;
+        border-radius: 12px;
+        border: 1px solid #e5e7eb;
+        background: rgba(255, 255, 255, 0.98);
+        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+        overflow: hidden;
+      }
       .outlet-tooltip {
         font-family: 'Prompt', system-ui, -apple-system, sans-serif;
         font-size: 12px;
         line-height: 1.45;
-        padding: 7px 10px;
-        border-radius: 8px;
-        border: 1px solid #e5e7eb;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
-        max-width: 240px;
+        max-width: 260px;
+        min-width: 205px;
         white-space: normal;
       }
-      .outlet-tooltip strong {
-        display: block;
+      .outlet-tooltip::before {
+        border-top-color: #ffffff;
+      }
+      .tt-head {
+        padding: 8px 11px 7px;
+        background: linear-gradient(90deg, #c8102e 0%, #a00d24 100%);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .tt-title {
         font-size: 13px;
-        color: #111827;
-        margin-bottom: 2px;
+        font-weight: 600;
+        line-height: 1.25;
+        word-break: break-word;
       }
-      .outlet-tooltip .tt-sub {
-        color: #4b5563;
+      .tt-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        border: 1.5px solid #ffffff;
+        flex-shrink: 0;
       }
-      .outlet-tooltip .tt-note {
+      .tt-body {
+        padding: 8px 11px 9px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .tt-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+        font-size: 11px;
+        color: #374151;
+      }
+      .tt-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: #f3f4f6;
+        color: #1f2937;
+        font-weight: 500;
+      }
+      .tt-badge--status {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+      }
+      .tt-prods {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .tt-chip {
+        font-size: 10.5px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: #eff6ff;
+        color: #0038a8;
+        border: 1px solid #bfdbfe;
+        font-weight: 500;
+      }
+      .tt-chip--muted {
+        background: #f3f4f6;
         color: #6b7280;
-        margin-top: 2px;
+        border-color: #e5e7eb;
+      }
+      .tt-note {
+        font-size: 11px;
+        color: #4b5563;
+        background: #f9fafb;
+        border-left: 2.5px solid #c8102e;
+        padding: 4px 7px;
+        border-radius: 0 6px 6px 0;
       }
 
       /* Floating Legend */
