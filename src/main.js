@@ -166,20 +166,36 @@ function normalizeStoreType(outlet) {
 }
 
 function buildTooltipHtml(outlet) {
+  const status = outlet?.status || 'unknown';
+  const color = STATUS_COLOR[status] || STATUS_COLOR.unknown;
   const name = escapeHtml(outlet?.name || 'จุดจำหน่ายไม่ระบุชื่อ');
-  const statusLabel = escapeHtml(STATUS_LABEL[outlet?.status] || STATUS_LABEL.unknown);
-  const typeLabel = escapeHtml(STORE_TYPE_LABEL[normalizeStoreType(outlet)] || STORE_TYPE_LABEL.grocery);
+  const statusLabel = escapeHtml(STATUS_LABEL[status] || STATUS_LABEL.unknown);
+  const typeLabel = escapeHtml(
+    STORE_TYPE_LABEL[normalizeStoreType(outlet)] || STORE_TYPE_LABEL.grocery
+  );
   const prods = normalizeProducts(outlet?.products);
-  const prodText = prods.length > 0 ? escapeHtml(prods.join(', ')) : 'ยังไม่ระบุสินค้า';
-  const notes = outlet?.notes?.trim()
+  const prodHtml =
+    prods.length > 0
+      ? prods.map((p) => `<span class="tt-chip">${escapeHtml(p)}</span>`).join('')
+      : `<span class="tt-chip tt-chip--muted">ยังไม่ระบุสินค้า</span>`;
+
+  const noteHtml = outlet?.notes?.trim()
     ? `<div class="tt-note">${escapeHtml(outlet.notes.trim())}</div>`
     : '';
 
   return `
-    <strong>${name}</strong>
-    <div class="tt-sub">${typeLabel} • ${statusLabel}</div>
-    <div class="tt-sub">สินค้า: ${prodText}</div>
-    ${notes}
+    <div class="tt-head">
+      <span class="tt-title">${name}</span>
+      <span class="tt-dot" style="background:${color}"></span>
+    </div>
+    <div class="tt-body">
+      <div class="tt-meta">
+        <span class="tt-badge">${typeLabel}</span>
+        <span class="tt-badge tt-badge--status">${statusLabel}</span>
+      </div>
+      <div class="tt-prods">${prodHtml}</div>
+      ${noteHtml}
+    </div>
   `;
 }
 
@@ -681,13 +697,14 @@ async function saveNow() {
     if (error) return alert('บันทึกไม่สำเร็จ: ' + error.message);
 
     upsertMarker({ ...data, store_type: data.store_type || storeType });
-    await supabase.from('outlet_logs').insert({
+    const { error: logError } = await supabase.from('outlet_logs').insert({
       outlet_id: data.id,
       status,
       products,
       notes,
       editor_email: currentUser.email,
     });
+    if (logError) console.error('บันทึกประวัติไม่สำเร็จ:', logError);
   } else {
     let { data, error } = await supabase
       .from('outlets')
@@ -720,13 +737,14 @@ async function saveNow() {
     if (error) return alert('เพิ่มร้านไม่สำเร็จ: ' + error.message);
 
     upsertMarker({ ...data, store_type: data.store_type || storeType });
-    await supabase.from('outlet_logs').insert({
+    const { error: logError } = await supabase.from('outlet_logs').insert({
       outlet_id: data.id,
       status,
       products,
       notes,
       editor_email: currentUser.email,
     });
+    if (logError) console.error('บันทึกประวัติไม่สำเร็จ:', logError);
   }
 
   draftCoords = null;
