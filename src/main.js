@@ -115,6 +115,32 @@ function normalizeProducts(products) {
   return [];
 }
 
+function detectStoreTypeFromText(outlet) {
+  const text = `${outlet?.name || ''} ${outlet?.notes || ''}`.toLowerCase();
+
+  if (
+    /7-?eleven|เซเว่น|lawson|familymart|convenience|มินิมาร์ท|mini\s*mart|โก\s*เฟรช|go\s*fresh|cj|มินิ\s*บิ๊ก\s*ซี|3c\s*happy|\bcp\b|ซีพี\s*เฟรช|cp\s*fresh/i.test(
+      text
+    )
+  ) {
+    return 'minimark';
+  }
+
+  if (
+    /ห้าง|โลตัส|lotus|บิ๊ก\s*ซี|big\s*c|แม็คโคร|makro|เซ็นทรัล|โรบินสัน|ซุปเปอร์|supermarket|เฟรซ\s*มาร์เก็ต/i.test(
+      text
+    )
+  ) {
+    return 'mall';
+  }
+
+  if (/โชห่วย|grocery|kiosk|ร้านค้า|ขายของชำ/i.test(text)) {
+    return 'grocery';
+  }
+
+  return null;
+}
+
 function normalizeStoreType(outlet) {
   const raw = String(
     outlet?.store_type ?? outlet?.type ?? outlet?.category ?? ''
@@ -127,14 +153,7 @@ function normalizeStoreType(outlet) {
     return raw;
   }
 
-  const text = `${outlet?.name || ''} ${outlet?.notes || ''}`.toLowerCase();
-  if (/7-?eleven|เซเว่น|lawson|familymart|convenience|มินิมาร์ท|mini\s*mart|โก\s*เฟรช|go\s*fresh|cj|มินิ\s*บิ๊ก\s*ซี|3c\s*happy/.test(text)) {
-    return 'minimark';
-  }
-  if (/ห้าง|โลตัส|lotus|บิ๊ก\s*ซี|big\s*c|แม็คโคร|makro|เซ็นทรัล|โรบินสัน|ซุปเปอร์|supermarket|เฟรซ\s*มาร์เก็ต/.test(text)) {
-    return 'mall';
-  }
-  return 'grocery';
+  return detectStoreTypeFromText(outlet) || 'grocery';
 }
 
 function setCoordInputs(coords) {
