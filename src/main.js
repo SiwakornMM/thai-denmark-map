@@ -109,15 +109,43 @@ function updateLegendCounts() {
   setText('count-total', markers.size);
 }
 
-function extractCoords(outlet) {
-  if (typeof outlet?.lat === 'number' && typeof outlet?.lng === 'number') {
-    return { lat: outlet.lat, lng: outlet.lng };
+function parseEwkbPointHex(hex) {
+  const clean = hex.trim().replace(/^0x/i, '');
+  if (!/^[0-9a-fA-F]+$/.test(clean) || clean.length < 42) return null;
+
+  const bytes = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < bytes.length; i += 1) {
+    bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
   }
+  const view = new DataView(bytes.buffer);
+  const littleEndian = bytes[0] === 1;
+  const typeWithFlags = view.getUint32(1, littleEndian);
+  const hasSrid = (typeWithFlags & 0x20000000) !== 0;
+  const geomType = typeWithFlags & 0x0fffffff;
+  if (geomType !== 1) return null;
+
+  const offset = hasSrid ? 9 : 5;
+  if (bytes.length < offset + 16) return null;
+
+  const lng = view.getFloat64(offset, littleEndian);
+  const lat = view.getFloat64(offset + 8, littleEndian);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
+
+function extractCoords(outlet) {
+  if (Number.isFinite(Number(outlet?.lat)) && Number.isFinite(Number(outlet?.lng))) {
+    return { lat: Number(outlet.lat), lng: Number(outlet.lng) };
+  }
+  if (Number.isFinite(Number(outlet?.latitude)) && Number.isFinite(Number(outlet?.longitude))) {
+    return { lat: Number(outlet.latitude), lng: Number(outlet.longitude) };
+  }
+
   const geom = outlet?.geom;
   if (geom && typeof geom === 'object' && Array.isArray(geom.coordinates)) {
     const [lng, lat] = geom.coordinates;
-    if (typeof lat === 'number' && typeof lng === 'number') {
-      return { lat, lng };
+    if (Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+      return { lat: Number(lat), lng: Number(lng) };
     }
   }
   if (typeof geom === 'string') {
@@ -125,6 +153,8 @@ function extractCoords(outlet) {
     if (match) {
       return { lng: Number(match[1]), lat: Number(match[2]) };
     }
+    const ewkb = parseEwkbPointHex(geom);
+    if (ewkb) return ewkb;
   }
   return null;
 }
@@ -419,6 +449,7 @@ if (btnDelete) {
 async function loadInitialOutlets() {
   let offset = 0;
   let totalLoaded = 0;
+  let skippedNoCoords = 0;
 
   while (totalLoaded < MAX_INITIAL_OUTLETS) {
     const end = Math.min(offset + PAGE_SIZE - 1, MAX_INITIAL_OUTLETS - 1);
@@ -437,7 +468,10 @@ async function loadInitialOutlets() {
     const batch = [];
     data.forEach((outlet) => {
       const coords = extractCoords(outlet);
-      if (!coords) return;
+      if (!coords) {
+        skippedNoCoords += 1;
+        return;
+      }
 
       const id = normalizeId(outlet.id);
       const normalized = { ...outlet, id, lat: coords.lat, lng: coords.lng };
@@ -464,6 +498,7 @@ async function loadInitialOutlets() {
     offset += PAGE_SIZE;
   }
 
+  console.log('loaded:', totalLoaded, 'markers:', markers.size, 'skippedNoCoords:', skippedNoCoords);
   cluster.refreshClusters();
   updateLegendCounts();
   setTimeout(() => map.invalidateSize(), 200);
