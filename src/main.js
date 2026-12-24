@@ -67,6 +67,10 @@ let activeOutlet = null;
 let boundsFetchTimer = null;
 let boundsFetchSeq = 0;
 
+let activeStatusFilter = 'all';   // 'all' | 'available' | 'out_of_stock' | 'not_sold' | 'unknown'
+let activeProductFilter = 'all';  // 'all' หรือชื่อกลุ่มสินค้าใน .prod
+let searchQuery = '';
+
 const panel = document.getElementById('panel');
 const viewCard = document.getElementById('view-card');
 const editForm = document.getElementById('edit-form');
@@ -83,6 +87,53 @@ function normalizeId(id) {
 
 function getPaddedBounds() {
   return map.getBounds().pad(0.15);
+}
+
+function matchesFilter(outlet) {
+  if (!outlet) return false;
+  if (editingId !== null && normalizeId(editingId) === normalizeId(outlet.id)) return true;
+  if (
+    activeOutlet &&
+    normalizeId(activeOutlet.id) === normalizeId(outlet.id) &&
+    panel.style.display === 'block'
+  ) {
+    return true;
+  }
+
+  if (activeStatusFilter !== 'all' && (outlet.status || 'unknown') !== activeStatusFilter) {
+    return false;
+  }
+
+  if (activeProductFilter !== 'all') {
+    const prods = outlet.products || [];
+    if (!prods.includes(activeProductFilter)) return false;
+  }
+
+  if (searchQuery) {
+    const q = searchQuery.toLowerCase();
+    const name = (outlet.name || '').toLowerCase();
+    const notes = (outlet.notes || '').toLowerCase();
+    if (!name.includes(q) && !notes.includes(q)) return false;
+  }
+
+  return true;
+}
+
+function applyFiltersToCluster() {
+  const visible = [];
+  const hidden = [];
+
+  markers.forEach((m) => {
+    if (matchesFilter(m.data)) {
+      visible.push(m);
+    } else {
+      hidden.push(m);
+    }
+  });
+
+  if (hidden.length > 0) cluster.removeLayers(hidden);
+  if (visible.length > 0) cluster.addLayers(visible);
+  cluster.refreshClusters();
 }
 
 function updateLegendCounts() {
@@ -112,6 +163,27 @@ function updateLegendCounts() {
   setText('count-not_sold', counts.not_sold);
   setText('count-unknown', counts.unknown);
   setText('count-total', markers.size);
+}
+
+function bindLegendFilters() {
+  const mapElToStatus = [
+    ['count-available', 'available'],
+    ['count-out_of_stock', 'out_of_stock'],
+    ['count-not_sold', 'not_sold'],
+    ['count-unknown', 'unknown'],
+    ['count-total', 'all'],
+  ];
+
+  mapElToStatus.forEach(([elId, statusKey]) => {
+    const target = document.getElementById(elId)?.parentElement;
+    if (!target) return;
+    target.style.cursor = 'pointer';
+    target.onclick = () => {
+      activeStatusFilter =
+        statusKey === 'all' || activeStatusFilter === statusKey ? 'all' : statusKey;
+      applyFiltersToCluster();
+    };
+  });
 }
 
 function parseEwkbPointHex(hex) {
@@ -203,15 +275,21 @@ function upsertMarker(outlet, { updateLegend = true } = {}) {
   const normalized = { ...outlet, id, lat: coords.lat, lng: coords.lng };
   const icon = makeIcon(normalized.status);
 
+  let marker;
   if (markers.has(id)) {
-    const m = markers.get(id);
-    m.setLatLng([coords.lat, coords.lng]);
-    m.setIcon(icon);
-    m.data = normalized;
+    marker = markers.get(id);
+    marker.setLatLng([coords.lat, coords.lng]);
+    marker.setIcon(icon);
+    marker.data = normalized;
   } else {
-    const { marker } = buildMarker(outlet, coords);
+    ({ marker } = buildMarker(outlet, coords));
     markers.set(id, marker);
+  }
+
+  if (matchesFilter(normalized)) {
     cluster.addLayer(marker);
+  } else {
+    cluster.removeLayer(marker);
   }
 
   if (updateLegend) updateLegendCounts();
@@ -314,10 +392,12 @@ function openPanel(outlet, coords = null) {
 
 document.getElementById('btn-close').onclick = () => {
   panel.style.display = 'none';
+  applyFiltersToCluster();
 };
 
 document.getElementById('btn-view-close').onclick = () => {
   panel.style.display = 'none';
+  applyFiltersToCluster();
 };
 
 document.getElementById('btn-locate').onclick = () => {
@@ -424,6 +504,7 @@ async function saveNow() {
 
   draftCoords = null;
   panel.style.display = 'none';
+  applyFiltersToCluster();
 }
 
 if (btnSave) btnSave.onclick = saveNow;
@@ -489,7 +570,6 @@ async function loadOutletsInCurrentBounds() {
   }
 
   const rows = data || [];
-  const batch = [];
   let skippedNoCoords = 0;
 
   rows.forEach((outlet) => {
@@ -511,16 +591,11 @@ async function loadOutletsInCurrentBounds() {
     } else {
       const { marker } = buildMarker(outlet, coords);
       markers.set(id, marker);
-      batch.push(marker);
     }
   });
 
-  if (batch.length > 0) {
-    cluster.addLayers(batch);
-  }
-
   pruneMarkersOutsideBounds(bounds);
-  cluster.refreshClusters();
+  applyFiltersToCluster();
   updateLegendCounts();
 
   if (skippedNoCoords > 0) {
@@ -571,5 +646,6 @@ supabase
   })
   .subscribe();
 
+bindLegendFilters();
 loadOutletsInCurrentBounds();
 setTimeout(() => map.invalidateSize(), 200);
