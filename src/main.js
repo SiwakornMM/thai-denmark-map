@@ -72,6 +72,40 @@ const btnSave = document.getElementById('btn-save');
 const btnDelete = document.getElementById('btn-delete');
 const userLabel = document.getElementById('user-label');
 
+function normalizeId(id) {
+  const num = Number(id);
+  return Number.isFinite(num) ? num : id;
+}
+
+function updateLegendCounts() {
+  const counts = {
+    available: 0,
+    out_of_stock: 0,
+    not_sold: 0,
+    unknown: 0,
+  };
+
+  markers.forEach((m) => {
+    const st = m?.data?.status;
+    if (Object.prototype.hasOwnProperty.call(counts, st)) {
+      counts[st] += 1;
+    } else {
+      counts.unknown += 1;
+    }
+  });
+
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val.toLocaleString('th-TH');
+  };
+
+  setText('count-available', counts.available);
+  setText('count-out_of_stock', counts.out_of_stock);
+  setText('count-not_sold', counts.not_sold);
+  setText('count-unknown', counts.unknown);
+  setText('count-total', markers.size);
+}
+
 function extractCoords(outlet) {
   if (typeof outlet?.lat === 'number' && typeof outlet?.lng === 'number') {
     return { lat: outlet.lat, lng: outlet.lng };
@@ -102,23 +136,24 @@ function makeIcon(status) {
 }
 
 function removeMarker(id) {
-  const numId = Number(id);
-  const key = markers.has(numId) ? numId : id;
+  const key = normalizeId(id);
   if (!markers.has(key)) return;
   const m = markers.get(key);
   cluster.removeLayer(m);
   markers.delete(key);
+  updateLegendCounts();
 }
 
 function upsertMarker(outlet) {
   const coords = extractCoords(outlet);
   if (!coords) return;
 
-  const normalized = { ...outlet, lat: coords.lat, lng: coords.lng };
+  const id = normalizeId(outlet.id);
+  const normalized = { ...outlet, id, lat: coords.lat, lng: coords.lng };
   const icon = makeIcon(normalized.status);
 
-  if (markers.has(normalized.id)) {
-    const m = markers.get(normalized.id);
+  if (markers.has(id)) {
+    const m = markers.get(id);
     m.setLatLng([coords.lat, coords.lng]);
     m.setIcon(icon);
     m.data = normalized;
@@ -129,9 +164,11 @@ function upsertMarker(outlet) {
       L.DomEvent.stopPropagation(e);
       openPanel(m.data);
     });
-    markers.set(normalized.id, m);
+    markers.set(id, m);
     cluster.addLayer(m);
   }
+
+  updateLegendCounts();
 }
 
 function renderViewCard(outlet, coords) {
@@ -289,6 +326,7 @@ async function saveNow() {
       .single();
     if (error) return alert('บันทึกไม่สำเร็จ: ' + error.message);
 
+    upsertMarker(data);
     await supabase.from('outlet_logs').insert({
       outlet_id: data.id,
       status,
@@ -311,6 +349,7 @@ async function saveNow() {
       .single();
     if (error) return alert('เพิ่มร้านไม่สำเร็จ: ' + error.message);
 
+    upsertMarker(data);
     await supabase.from('outlet_logs').insert({
       outlet_id: data.id,
       status,
@@ -391,6 +430,7 @@ async function loadInitialOutlets() {
     offset += PAGE_SIZE;
   }
 
+  updateLegendCounts();
   setTimeout(() => map.invalidateSize(), 200);
 }
 
@@ -421,56 +461,3 @@ supabase
   .subscribe();
 
 loadInitialOutlets();
-
-function mountTdmLegend() {
-  if (document.getElementById('tdm-brand-legend')) return;
-
-  const host =
-    document.querySelector('#legend, .legend, .map-legend, .header-bar, header') ||
-    document.body;
-
-  const badge = document.createElement('div');
-  badge.id = 'tdm-brand-legend';
-  badge.setAttribute('data-legend', 'tdm');
-  badge.style.cssText = [
-    'display:inline-flex',
-    'align-items:center',
-    'gap:8px',
-    'padding:4px 10px',
-    'border-radius:999px',
-    'background:rgba(255,255,255,0.94)',
-    'color:#b91c1c',
-    'font-size:13px',
-    'font-weight:600',
-    'white-space:nowrap',
-    'flex-shrink:0',
-    'box-shadow:0 1px 4px rgba(0,0,0,0.12)',
-    'z-index:1000',
-  ].join(';');
-
-  const dot = document.createElement('span');
-  dot.style.cssText = [
-    'width:10px',
-    'height:10px',
-    'border-radius:50%',
-    'background:#c8102e',
-    'box-shadow:0 0 0 4px rgba(200,16,46,0.18)',
-    'display:inline-block',
-    'flex:0 0 auto',
-  ].join(';');
-
-  const label = document.createElement('span');
-  label.textContent = 'ไทย-เดนมาร์ค (อ.ส.ค.)';
-
-  badge.append(dot, label);
-
-  if (host === document.body) {
-    badge.style.position = 'fixed';
-    badge.style.left = '12px';
-    badge.style.bottom = '16px';
-  }
-
-  host.appendChild(badge);
-}
-
-mountTdmLegend();
