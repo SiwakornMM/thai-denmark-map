@@ -54,11 +54,8 @@ esriLayer.on('tileerror', () => {
 });
 
 const cluster = L.markerClusterGroup({
-  chunkedLoading: true,
-  chunkInterval: 100,
-  chunkDelay: 25,
   maxClusterRadius: 60,
-  removeOutsideVisibleBounds: true,
+  disableClusteringAtZoom: 18,
 });
 map.addLayer(cluster);
 const markers = new Map();
@@ -432,7 +429,7 @@ async function loadInitialOutlets() {
       .range(offset, end);
 
     if (error) {
-      console.error(error);
+      console.error('loadInitialOutlets error:', error);
       break;
     }
     if (!data || data.length === 0) break;
@@ -467,6 +464,7 @@ async function loadInitialOutlets() {
     offset += PAGE_SIZE;
   }
 
+  cluster.refreshClusters();
   updateLegendCounts();
   setTimeout(() => map.invalidateSize(), 200);
 }
