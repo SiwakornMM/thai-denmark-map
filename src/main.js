@@ -635,17 +635,32 @@ if (btnDelete) {
 }
 
 async function loadAllOutlets() {
-  const { data, error } = await supabase.from('outlets').select('*');
+  const pageSize = 1000;
+  let from = 0;
+  let skippedNoCoords = 0;
+  const allRows = [];
 
-  if (error) {
-    console.error('loadAllOutlets error:', error);
-    return;
+  while (true) {
+    const { data, error } = await supabase
+      .from('outlets')
+      .select('*')
+      .order('id', { ascending: true })
+      .range(from, from + pageSize - 1);
+
+    if (error) {
+      console.error('loadAllOutlets error:', error);
+      return;
+    }
+
+    const batch = data || [];
+    allRows.push(...batch);
+    if (batch.length < pageSize) break;
+    from += pageSize;
   }
 
-  const rows = data || [];
-  let skippedNoCoords = 0;
+  const seenIds = new Set();
 
-  rows.forEach((outlet) => {
+  allRows.forEach((outlet) => {
     const coords = extractCoords(outlet);
     if (!coords) {
       skippedNoCoords += 1;
@@ -653,6 +668,8 @@ async function loadAllOutlets() {
     }
 
     const id = normalizeId(outlet.id);
+    seenIds.add(id);
+
     const normalized = { ...outlet, id, lat: coords.lat, lng: coords.lng };
     const icon = makeIcon(normalized.status);
 
@@ -667,12 +684,23 @@ async function loadAllOutlets() {
     }
   });
 
+  const staleIds = [];
+  markers.forEach((_m, id) => {
+    if (seenIds.has(id)) return;
+    if (editingId !== null && normalizeId(editingId) === id) return;
+    if (activeOutlet && normalizeId(activeOutlet.id) === id && panel.style.display === 'block') return;
+    staleIds.push(id);
+  });
+  staleIds.forEach((id) => removeMarker(id));
+
   applyFiltersToCluster();
   updateLegendCounts();
 
-  if (skippedNoCoords > 0) {
-    console.log('skippedNoCoords:', skippedNoCoords);
-  }
+  console.log('[loadAllOutlets]', {
+    totalFetched: allRows.length,
+    markersInMemory: markers.size,
+    skippedNoCoords,
+  });
 }
 
 supabase.auth.onAuthStateChange((_event, session) => {
