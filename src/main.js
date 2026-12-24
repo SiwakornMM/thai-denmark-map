@@ -80,6 +80,9 @@ const btnSave = document.getElementById('btn-save');
 const btnDelete = document.getElementById('btn-delete');
 const userLabel = document.getElementById('user-label');
 
+const inpLat = document.getElementById('inp-lat');
+const inpLng = document.getElementById('inp-lng');
+
 const selFilterStatus = document.getElementById('sel-filter-status');
 const selFilterProduct = document.getElementById('sel-filter-product');
 const inpSearch = document.getElementById('inp-search');
@@ -110,6 +113,48 @@ function normalizeProducts(products) {
   }
   return [];
 }
+
+function setCoordInputs(coords) {
+  if (!inpLat || !inpLng) return;
+  if (coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lng)) {
+    inpLat.value = Number(coords.lat).toFixed(6);
+    inpLng.value = Number(coords.lng).toFixed(6);
+  } else {
+    inpLat.value = '';
+    inpLng.value = '';
+  }
+}
+
+function readCoordsFromInputs() {
+  if (!inpLat || !inpLng) return null;
+  const rawLat = inpLat.value.trim();
+  const rawLng = inpLng.value.trim();
+  if (rawLat === '' && rawLng === '') return null;
+
+  const lat = Number(rawLat);
+  const lng = Number(rawLng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { invalid: true };
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return { invalid: true };
+  return { lat, lng };
+}
+
+function syncCoordsFromInputs({ panMap = false } = {}) {
+  const parsed = readCoordsFromInputs();
+  if (!parsed || parsed.invalid) return;
+  draftCoords = { lat: parsed.lat, lng: parsed.lng };
+
+  const gmaps = document.getElementById('btn-gmaps');
+  if (gmaps) {
+    gmaps.href = `https://www.google.com/maps/dir/?api=1&destination=${draftCoords.lat},${draftCoords.lng}`;
+    gmaps.style.display = 'inline-flex';
+  }
+  if (panMap && THAILAND_BOUNDS.contains([draftCoords.lat, draftCoords.lng])) {
+    map.panTo([draftCoords.lat, draftCoords.lng]);
+  }
+}
+
+if (inpLat) inpLat.addEventListener('change', () => syncCoordsFromInputs({ panMap: true }));
+if (inpLng) inpLng.addEventListener('change', () => syncCoordsFromInputs({ panMap: true }));
 
 function matchesFilter(outlet) {
   if (!outlet) return false;
@@ -428,6 +473,7 @@ function openPanel(outlet, coords = null) {
 
   document.getElementById('panel-title').textContent = editingId ? 'อัปเดตสถานะร้าน' : 'เพิ่มร้านค้าใหม่';
   document.getElementById('inp-name').value = outlet?.name || '';
+  setCoordInputs(draftCoords);
   document.getElementById('sel-status').value = outlet?.status || 'unknown';
   document.getElementById('inp-notes').value = outlet?.notes || '';
 
@@ -499,8 +545,13 @@ btnLogin.onclick = async () => {
 async function saveNow() {
   if (!currentUser) return alert('กรุณาล็อกอินก่อน');
 
-  const coords = draftCoords || map.getCenter();
-  if (!editingId && !THAILAND_BOUNDS.contains(coords)) {
+  const inputCoords = readCoordsFromInputs();
+  if (inputCoords?.invalid) {
+    return alert('กรุณากรอก Latitude (-90 ถึง 90) และ Longitude (-180 ถึง 180) ให้ถูกต้อง');
+  }
+
+  const coords = inputCoords || draftCoords || map.getCenter();
+  if (!THAILAND_BOUNDS.contains(coords)) {
     return alert('ตำแหน่งอยู่นอกขอบเขตประเทศไทย');
   }
 
@@ -519,6 +570,7 @@ async function saveNow() {
         status,
         products,
         notes,
+        geom: `POINT(${coords.lng} ${coords.lat})`,
         updated_by: currentUser.email,
         updated_at: new Date().toISOString(),
       })
