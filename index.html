@@ -152,7 +152,8 @@
         left: 12px;
         bottom: 20px;
         z-index: 800;
-        background: rgba(255, 255, 255, 0.92);
+        min-width: 175px;
+        background: rgba(255, 255, 255, 0.94);
         backdrop-filter: blur(8px);
         padding: 10px 12px;
         border-radius: 12px;
@@ -164,7 +165,23 @@
       .legend-item {
         display: flex;
         align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .legend-label {
+        display: inline-flex;
+        align-items: center;
         gap: 6px;
+      }
+      .legend-total {
+        margin-top: 6px;
+        padding-top: 6px;
+        border-top: 1px solid var(--border);
+        font-weight: 600;
+        color: var(--td-red);
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
       }
       .dot {
         width: 10px;
@@ -173,6 +190,7 @@
         display: inline-block;
         border: 1.5px solid #fff;
         box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+        flex-shrink: 0;
       }
 
       /* Bottom Sheet Panel */
@@ -432,7 +450,6 @@
         margin-left: auto;
       }
 
-      /* Mobile: แสดงชื่อ ไทย-เดนมาร์ค (อ.ส.ค.) และจัดเป็น 2 แถวให้กดปุ่มง่าย */
       @media (max-width: 600px) {
         #topbar {
           flex-wrap: wrap;
@@ -487,10 +504,26 @@
     <div id="map"></div>
 
     <div class="legend" aria-label="คำอธิบายสีหมุด">
-      <div class="legend-item"><span class="dot" style="background:#16a34a"></span> มีจำหน่าย</div>
-      <div class="legend-item"><span class="dot" style="background:#eab308"></span> หมด/ขาดสต็อก</div>
-      <div class="legend-item"><span class="dot" style="background:#dc2626"></span> ไม่ขาย</div>
-      <div class="legend-item"><span class="dot" style="background:#9ca3af"></span> ยังไม่สำรวจ</div>
+      <div class="legend-item">
+        <span class="legend-label"><span class="dot" style="background:#16a34a"></span> มีจำหน่าย</span>
+        <strong id="count-available">0</strong>
+      </div>
+      <div class="legend-item">
+        <span class="legend-label"><span class="dot" style="background:#eab308"></span> หมด/ขาดสต็อก</span>
+        <strong id="count-out_of_stock">0</strong>
+      </div>
+      <div class="legend-item">
+        <span class="legend-label"><span class="dot" style="background:#dc2626"></span> ไม่ขาย</span>
+        <strong id="count-not_sold">0</strong>
+      </div>
+      <div class="legend-item">
+        <span class="legend-label"><span class="dot" style="background:#9ca3af"></span> ยังไม่สำรวจ</span>
+        <strong id="count-unknown">0</strong>
+      </div>
+      <div class="legend-total">
+        <span>รวมหมุดทั้งหมด</span>
+        <strong id="count-total">0</strong>
+      </div>
     </div>
 
     <div id="panel">
