@@ -406,6 +406,12 @@
         margin-bottom: 12px;
       }
 
+      .coord-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
       .field label.field-label {
         display: block;
         font-size: 13px;
@@ -415,6 +421,8 @@
       }
 
       #inp-name,
+      #inp-lat,
+      #inp-lng,
       #sel-status,
       #inp-notes {
         width: 100%;
@@ -430,6 +438,8 @@
       }
 
       #inp-name:focus,
+      #inp-lat:focus,
+      #inp-lng:focus,
       #sel-status:focus,
       #inp-notes:focus {
         border-color: var(--td-blue);
@@ -650,6 +660,17 @@
         <div class="field">
           <label class="field-label" for="inp-name">ชื่อร้าน</label>
           <input id="inp-name" type="text" placeholder="เช่น ร้านโชห่วยป้าแดง, 7-Eleven สาขา..." />
+        </div>
+
+        <div class="field coord-grid">
+          <div>
+            <label class="field-label" for="inp-lat">ละติจูด (Latitude)</label>
+            <input id="inp-lat" type="number" step="any" placeholder="เช่น 14.6350" />
+          </div>
+          <div>
+            <label class="field-label" for="inp-lng">ลองจิจูด (Longitude)</label>
+            <input id="inp-lng" type="number" step="any" placeholder="เช่น 101.1950" />
+          </div>
         </div>
 
         <div class="field">
