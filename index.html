@@ -22,6 +22,8 @@
         --text-muted: #6b7280;
         --border: #e5e7eb;
         --radius: 10px;
+        --topbar-h: 60px;
+        --filter-h: 46px;
       }
 
       *,
@@ -30,7 +32,8 @@
         box-sizing: border-box;
       }
 
-      html, body {
+      html,
+      body {
         margin: 0;
         padding: 0;
         height: 100%;
@@ -38,11 +41,12 @@
         color: var(--text-main);
         background: #eef2f7;
         overflow: hidden;
+        touch-action: manipulation;
       }
 
       /* Topbar */
       #topbar {
-        min-height: 60px;
+        min-height: var(--topbar-h);
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -84,6 +88,7 @@
         gap: 6px;
         overflow-x: auto;
         scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
       }
       .toolbar-actions::-webkit-scrollbar {
         display: none;
@@ -143,7 +148,7 @@
       /* Filter Bar */
       #filter-bar {
         position: fixed;
-        top: 68px;
+        top: calc(var(--topbar-h) + 8px);
         left: 50%;
         transform: translateX(-50%);
         z-index: 850;
@@ -159,6 +164,7 @@
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
         overflow-x: auto;
         scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
       }
       #filter-bar::-webkit-scrollbar {
         display: none;
@@ -176,6 +182,7 @@
         color: var(--text-main);
         white-space: nowrap;
         outline: none;
+        flex-shrink: 0;
       }
 
       #filter-bar input {
@@ -198,8 +205,8 @@
 
       /* Map */
       #map {
-        margin-top: 60px;
-        height: calc(100dvh - 60px);
+        margin-top: var(--topbar-h);
+        height: calc(100dvh - var(--topbar-h));
         width: 100%;
         background: #eef2f7;
       }
@@ -217,8 +224,8 @@
         font-family: 'Prompt', system-ui, -apple-system, sans-serif;
         font-size: 12px;
         line-height: 1.45;
-        max-width: 260px;
-        min-width: 205px;
+        max-width: min(260px, 78vw);
+        min-width: 190px;
         white-space: normal;
       }
       .outlet-tooltip::before {
@@ -306,7 +313,7 @@
       .legend {
         position: fixed;
         left: 12px;
-        bottom: 20px;
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
         z-index: 800;
         min-width: 185px;
         background: rgba(255, 255, 255, 0.94);
@@ -371,10 +378,11 @@
         transform: translateX(-50%);
         width: 100%;
         max-width: 520px;
-        max-height: 75vh;
+        max-height: 76dvh;
         overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
         background: var(--bg-surface);
-        padding: 12px 20px 22px;
+        padding: 12px 20px calc(22px + env(safe-area-inset-bottom, 0px));
         border-radius: 20px 20px 0 0;
         box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.18);
         z-index: 1000;
@@ -468,7 +476,7 @@
         font-family: inherit;
         font-size: 13px;
         font-weight: 500;
-        padding: 9px 14px;
+        padding: 10px 14px;
         border-radius: var(--radius);
         background: var(--td-blue);
         color: #fff;
@@ -479,7 +487,7 @@
         font-family: inherit;
         font-size: 13px;
         font-weight: 500;
-        padding: 9px 14px;
+        padding: 10px 14px;
         border-radius: var(--radius);
         border: none;
         background: var(--bg-subtle);
@@ -526,7 +534,7 @@
       #inp-notes {
         width: 100%;
         font-family: inherit;
-        font-size: 14px;
+        font-size: 15px; /* กัน iOS ซูมอัตโนมัติตอนโฟกัส */
         padding: 9px 12px;
         border: 1px solid var(--border);
         border-radius: var(--radius);
@@ -556,7 +564,7 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        padding: 6px 12px;
+        padding: 7px 12px;
         border-radius: 999px;
         border: 1px solid var(--border);
         background: var(--bg-subtle);
@@ -593,7 +601,7 @@
         font-family: inherit;
         font-size: 13px;
         font-weight: 500;
-        padding: 9px 14px;
+        padding: 10px 14px;
         border-radius: var(--radius);
         border: none;
         cursor: pointer;
@@ -631,49 +639,94 @@
         margin-left: auto;
       }
 
-      @media (max-width: 600px) {
+      /* Mobile Layout */
+      @media (max-width: 640px) {
+        :root {
+          --topbar-h: 92px;
+          --filter-h: 44px;
+        }
+
         #topbar {
           flex-wrap: wrap;
-          align-items: flex-start;
-          padding: 8px 12px 10px;
+          align-items: center;
+          padding: 7px 10px 8px;
           gap: 6px;
         }
         .brand {
           width: 100%;
           font-size: 14px;
         }
-        .brand span.brand-text {
-          display: inline !important;
-        }
         .toolbar-actions {
           width: 100%;
+          gap: 5px;
         }
         #topbar button {
           font-size: 12px;
-          padding: 6px 10px;
+          padding: 7px 10px;
+          min-height: 34px;
         }
         #user-label {
           display: none;
         }
+
         #filter-bar {
-          top: 94px;
+          top: calc(var(--topbar-h) + 6px);
           left: 8px;
           right: 8px;
           transform: none;
           max-width: none;
+          padding: 5px 8px;
+          gap: 5px;
+          border-radius: 10px;
+        }
+        #filter-bar select,
+        #filter-bar input,
+        #filter-bar button {
+          font-size: 12px;
+          padding: 6px 8px;
+          min-height: 34px;
         }
         #filter-bar input {
-          min-width: 130px;
+          min-width: 145px;
         }
+
         #map {
-          margin-top: 86px;
-          height: calc(100dvh - 86px);
+          margin-top: var(--topbar-h);
+          height: calc(100dvh - var(--topbar-h));
         }
+
+        .leaflet-top.leaflet-left {
+          top: calc(var(--filter-h) + 12px);
+        }
+
         .legend {
-          bottom: 14px;
           left: 8px;
+          bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+          min-width: 156px;
           padding: 7px 9px;
           font-size: 11px;
+          line-height: 1.55;
+          border-radius: 10px;
+        }
+        .legend-total {
+          margin-top: 4px;
+          padding-top: 4px;
+        }
+
+        #panel {
+          max-width: 100%;
+          max-height: 72dvh;
+          padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+        }
+        .coord-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* ซ่อน Legend อัตโนมัติเมื่อเปิด Bottom Sheet บนจอเล็ก */
+      @media (max-width: 640px) {
+        body:has(#panel[style*="display: block"]) .legend {
+          display: none;
         }
       }
     </style>
