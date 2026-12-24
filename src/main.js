@@ -421,3 +421,56 @@ supabase
   .subscribe();
 
 loadInitialOutlets();
+
+function mountTdmLegend() {
+  if (document.getElementById('tdm-brand-legend')) return;
+
+  const host =
+    document.querySelector('#legend, .legend, .map-legend, .header-bar, header') ||
+    document.body;
+
+  const badge = document.createElement('div');
+  badge.id = 'tdm-brand-legend';
+  badge.setAttribute('data-legend', 'tdm');
+  badge.style.cssText = [
+    'display:inline-flex',
+    'align-items:center',
+    'gap:8px',
+    'padding:4px 10px',
+    'border-radius:999px',
+    'background:rgba(255,255,255,0.94)',
+    'color:#b91c1c',
+    'font-size:13px',
+    'font-weight:600',
+    'white-space:nowrap',
+    'flex-shrink:0',
+    'box-shadow:0 1px 4px rgba(0,0,0,0.12)',
+    'z-index:1000',
+  ].join(';');
+
+  const dot = document.createElement('span');
+  dot.style.cssText = [
+    'width:10px',
+    'height:10px',
+    'border-radius:50%',
+    'background:#c8102e',
+    'box-shadow:0 0 0 4px rgba(200,16,46,0.18)',
+    'display:inline-block',
+    'flex:0 0 auto',
+  ].join(';');
+
+  const label = document.createElement('span');
+  label.textContent = 'ไทย-เดนมาร์ค (อ.ส.ค.)';
+
+  badge.append(dot, label);
+
+  if (host === document.body) {
+    badge.style.position = 'fixed';
+    badge.style.left = '12px';
+    badge.style.bottom = '16px';
+  }
+
+  host.appendChild(badge);
+}
+
+mountTdmLegend();
