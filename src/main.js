@@ -29,8 +29,7 @@ const THAILAND_BOUNDS = L.latLngBounds(
   [20.6, 105.8]
 );
 
-const MAX_INITIAL_OUTLETS = 10000;
-const PAGE_SIZE = 1000;
+const BOUNDS_DEBOUNCE_MS = 250;
 
 const map = L.map('map', {
   preferCanvas: true,
@@ -65,6 +64,8 @@ let addMode = false;
 let draftCoords = null;
 let editingId = null;
 let activeOutlet = null;
+let boundsFetchTimer = null;
+let boundsFetchSeq = 0;
 
 const panel = document.getElementById('panel');
 const viewCard = document.getElementById('view-card');
@@ -78,6 +79,10 @@ const userLabel = document.getElementById('user-label');
 function normalizeId(id) {
   const num = Number(id);
   return Number.isFinite(num) ? num : id;
+}
+
+function getPaddedBounds() {
+  return map.getBounds().pad(0.15);
 }
 
 function updateLegendCounts() {
@@ -210,6 +215,23 @@ function upsertMarker(outlet, { updateLegend = true } = {}) {
   }
 
   if (updateLegend) updateLegendCounts();
+}
+
+function pruneMarkersOutsideBounds(bounds) {
+  const toRemove = [];
+  markers.forEach((m, id) => {
+    if (editingId !== null && normalizeId(editingId) === id) return;
+    if (activeOutlet && normalizeId(activeOutlet.id) === id && panel.style.display === 'block') return;
+    if (!bounds.contains(m.getLatLng())) {
+      toRemove.push(id);
+    }
+  });
+
+  if (toRemove.length > 0) {
+    const layers = toRemove.map((id) => markers.get(id)).filter(Boolean);
+    cluster.removeLayers(layers);
+    toRemove.forEach((id) => markers.delete(id));
+  }
 }
 
 function renderViewCard(outlet, coords) {
@@ -446,63 +468,74 @@ if (btnDelete) {
   };
 }
 
-async function loadInitialOutlets() {
-  let offset = 0;
-  let totalLoaded = 0;
-  let skippedNoCoords = 0;
+async function loadOutletsInCurrentBounds() {
+  const seq = ++boundsFetchSeq;
+  const bounds = getPaddedBounds();
+  const sw = bounds.getSouthWest();
+  const ne = bounds.getNorthEast();
 
-  while (totalLoaded < MAX_INITIAL_OUTLETS) {
-    const end = Math.min(offset + PAGE_SIZE - 1, MAX_INITIAL_OUTLETS - 1);
-    const { data, error } = await supabase
-      .from('outlets')
-      .select('id,name,status,products,notes,geom,updated_at')
-      .order('id', { ascending: true })
-      .range(offset, end);
+  const { data, error } = await supabase.rpc('get_outlets_in_bounds', {
+    min_lat: sw.lat,
+    min_lng: sw.lng,
+    max_lat: ne.lat,
+    max_lng: ne.lng,
+  });
 
-    if (error) {
-      console.error('loadInitialOutlets error:', error);
-      break;
-    }
-    if (!data || data.length === 0) break;
+  if (seq !== boundsFetchSeq) return;
 
-    const batch = [];
-    data.forEach((outlet) => {
-      const coords = extractCoords(outlet);
-      if (!coords) {
-        skippedNoCoords += 1;
-        return;
-      }
-
-      const id = normalizeId(outlet.id);
-      const normalized = { ...outlet, id, lat: coords.lat, lng: coords.lng };
-      const icon = makeIcon(normalized.status);
-
-      if (markers.has(id)) {
-        const m = markers.get(id);
-        m.setLatLng([coords.lat, coords.lng]);
-        m.setIcon(icon);
-        m.data = normalized;
-      } else {
-        const { marker } = buildMarker(outlet, coords);
-        markers.set(id, marker);
-        batch.push(marker);
-      }
-    });
-
-    if (batch.length > 0) {
-      cluster.addLayers(batch);
-    }
-
-    totalLoaded += data.length;
-    if (data.length < PAGE_SIZE) break;
-    offset += PAGE_SIZE;
+  if (error) {
+    console.error('loadOutletsInCurrentBounds error:', error);
+    return;
   }
 
-  console.log('loaded:', totalLoaded, 'markers:', markers.size, 'skippedNoCoords:', skippedNoCoords);
+  const rows = data || [];
+  const batch = [];
+  let skippedNoCoords = 0;
+
+  rows.forEach((outlet) => {
+    const coords = extractCoords(outlet);
+    if (!coords) {
+      skippedNoCoords += 1;
+      return;
+    }
+
+    const id = normalizeId(outlet.id);
+    const normalized = { ...outlet, id, lat: coords.lat, lng: coords.lng };
+    const icon = makeIcon(normalized.status);
+
+    if (markers.has(id)) {
+      const m = markers.get(id);
+      m.setLatLng([coords.lat, coords.lng]);
+      m.setIcon(icon);
+      m.data = normalized;
+    } else {
+      const { marker } = buildMarker(outlet, coords);
+      markers.set(id, marker);
+      batch.push(marker);
+    }
+  });
+
+  if (batch.length > 0) {
+    cluster.addLayers(batch);
+  }
+
+  pruneMarkersOutsideBounds(bounds);
   cluster.refreshClusters();
   updateLegendCounts();
-  setTimeout(() => map.invalidateSize(), 200);
+
+  if (skippedNoCoords > 0) {
+    console.log('skippedNoCoords in bounds:', skippedNoCoords);
+  }
 }
+
+function scheduleBoundsLoad() {
+  clearTimeout(boundsFetchTimer);
+  boundsFetchTimer = setTimeout(() => {
+    loadOutletsInCurrentBounds();
+  }, BOUNDS_DEBOUNCE_MS);
+}
+
+map.on('moveend', scheduleBoundsLoad);
 
 supabase.auth.onAuthStateChange((_event, session) => {
   currentUser = session?.user || null;
@@ -526,8 +559,17 @@ supabase
       if (deletedId != null) removeMarker(deletedId);
       return;
     }
-    if (payload.new) upsertMarker(payload.new);
+    if (payload.new) {
+      const coords = extractCoords(payload.new);
+      if (!coords) return;
+      const bounds = getPaddedBounds();
+      const id = normalizeId(payload.new.id);
+      if (bounds.contains([coords.lat, coords.lng]) || markers.has(id)) {
+        upsertMarker(payload.new);
+      }
+    }
   })
   .subscribe();
 
-loadInitialOutlets();
+loadOutletsInCurrentBounds();
+setTimeout(() => map.invalidateSize(), 200);
