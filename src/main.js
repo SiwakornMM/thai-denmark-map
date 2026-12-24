@@ -24,6 +24,16 @@ const STATUS_LABEL = {
   unknown: '⚪ ยังไม่เคยสำรวจ',
 };
 
+const STORE_TYPE_LABEL = {
+  minimark: '🏪 มินิมาร์ท',
+  grocery: '🛒 ร้านโชห่วย',
+  mall: '🏬 ห้าง / ซูเปอร์ฯ',
+  convenience: '⏱️ ร้านสะดวกซื้อ',
+  wholesale: '📦 ขายปลีก-ส่ง',
+  milk_outlet: '🥛 จุดจำหน่ายนม',
+  other: '📌 อื่นๆ',
+};
+
 const THAILAND_BOUNDS = L.latLngBounds(
   [5.5, 97.3],
   [20.6, 105.8]
@@ -65,6 +75,7 @@ let activeOutlet = null;
 
 let activeStatusFilter = 'all';   // 'all' | 'available' | 'out_of_stock' | 'not_sold' | 'unknown'
 let activeProductFilter = 'all';  // 'all' หรือชื่อกลุ่มสินค้าใน .prod
+let activeStoreTypeFilter = 'all'; // 'all' | 'minimark' | 'grocery' | 'mall' | 'convenience' | 'wholesale' | 'milk_outlet' | 'other'
 let searchQuery = '';
 
 const panel = document.getElementById('panel');
@@ -78,9 +89,11 @@ const userLabel = document.getElementById('user-label');
 
 const inpLat = document.getElementById('inp-lat');
 const inpLng = document.getElementById('inp-lng');
+const selStoreType = document.getElementById('sel-store-type');
 
 const selFilterStatus = document.getElementById('sel-filter-status');
 const selFilterProduct = document.getElementById('sel-filter-product');
+const selFilterType = document.getElementById('sel-filter-type');
 const inpSearch = document.getElementById('inp-search');
 const btnResetFilter = document.getElementById('btn-reset-filter');
 
@@ -104,6 +117,27 @@ function normalizeProducts(products) {
     }
   }
   return [];
+}
+
+function normalizeStoreType(outlet) {
+  const raw = String(
+    outlet?.store_type ?? outlet?.type ?? outlet?.category ?? ''
+  )
+    .trim()
+    .toLowerCase();
+
+  if (Object.prototype.hasOwnProperty.call(STORE_TYPE_LABEL, raw)) {
+    return raw;
+  }
+
+  const text = `${outlet?.name || ''} ${outlet?.notes || ''}`.toLowerCase();
+  if (/thai-?denmark|ไทย-?เดนมาร์ค|นมสด|จุดจำหน่ายนม/.test(text)) return 'milk_outlet';
+  if (/7-?eleven|เซเว่น|lawson|familymart|convenience/.test(text)) return 'convenience';
+  if (/มินิมาร์ท|mini\s*mart|โก\s*เฟรช|go\s*fresh|cj|มินิ\s*บิ๊ก\s*ซี|3c\s*happy/.test(text)) return 'minimark';
+  if (/ห้าง|โลตัส|lotus|บิ๊ก\s*ซี|big\s*c|แม็คโคร|makro|เซ็นทรัล|โรบินสัน|ซุปเปอร์|supermarket|เฟรซ\s*มาร์เก็ต/.test(text)) return 'mall';
+  if (/ขายส่ง|ขายปลีก-ส่ง|ยกลัง|wholesale|ค้าส่ง/.test(text)) return 'wholesale';
+  if (/โชห่วย|ร้านค้า|grocery|kiosk|plant/.test(text)) return 'grocery';
+  return 'other';
 }
 
 function setCoordInputs(coords) {
@@ -168,11 +202,17 @@ function matchesFilter(outlet) {
     if (!prods.includes(activeProductFilter)) return false;
   }
 
+  if (activeStoreTypeFilter !== 'all') {
+    const storeType = outlet.store_type || normalizeStoreType(outlet);
+    if (storeType !== activeStoreTypeFilter) return false;
+  }
+
   if (searchQuery) {
     const q = searchQuery.toLowerCase();
     const name = (outlet.name || '').toLowerCase();
     const notes = (outlet.notes || '').toLowerCase();
-    if (!name.includes(q) && !notes.includes(q)) return false;
+    const typeLabel = (STORE_TYPE_LABEL[normalizeStoreType(outlet)] || '').toLowerCase();
+    if (!name.includes(q) && !notes.includes(q) && !typeLabel.includes(q)) return false;
   }
 
   return true;
@@ -227,6 +267,7 @@ function updateLegendCounts() {
 function syncFilterUi() {
   if (selFilterStatus) selFilterStatus.value = activeStatusFilter;
   if (selFilterProduct) selFilterProduct.value = activeProductFilter;
+  if (selFilterType) selFilterType.value = activeStoreTypeFilter;
   if (inpSearch && inpSearch.value !== searchQuery) inpSearch.value = searchQuery;
 
   document.querySelectorAll('.legend .legend-item').forEach((el) => {
@@ -264,6 +305,13 @@ if (selFilterProduct) {
   });
 }
 
+if (selFilterType) {
+  selFilterType.addEventListener('change', () => {
+    activeStoreTypeFilter = selFilterType.value || 'all';
+    applyFiltersToCluster();
+  });
+}
+
 if (inpSearch) {
   inpSearch.addEventListener('input', () => {
     searchQuery = inpSearch.value.trim();
@@ -275,6 +323,7 @@ if (btnResetFilter) {
   btnResetFilter.addEventListener('click', () => {
     activeStatusFilter = 'all';
     activeProductFilter = 'all';
+    activeStoreTypeFilter = 'all';
     searchQuery = '';
     syncFilterUi();
     applyFiltersToCluster();
@@ -342,7 +391,8 @@ function makeIcon(status) {
 
 function buildMarker(outlet, coords) {
   const id = normalizeId(outlet.id);
-  const normalized = { ...outlet, id, lat: coords.lat, lng: coords.lng };
+  const storeType = normalizeStoreType(outlet);
+  const normalized = { ...outlet, id, store_type: storeType, lat: coords.lat, lng: coords.lng };
   const icon = makeIcon(normalized.status);
   const m = L.marker([coords.lat, coords.lng], { icon });
   m.data = normalized;
@@ -367,7 +417,8 @@ function upsertMarker(outlet, { updateLegend = true } = {}) {
   if (!coords) return;
 
   const id = normalizeId(outlet.id);
-  const normalized = { ...outlet, id, lat: coords.lat, lng: coords.lng };
+  const storeType = normalizeStoreType(outlet);
+  const normalized = { ...outlet, id, store_type: storeType, lat: coords.lat, lng: coords.lng };
   const icon = makeIcon(normalized.status);
 
   let marker;
@@ -392,12 +443,15 @@ function upsertMarker(outlet, { updateLegend = true } = {}) {
 
 function renderViewCard(outlet, coords) {
   const status = outlet?.status || 'unknown';
+  const storeType = normalizeStoreType(outlet);
   document.getElementById('view-title').textContent = outlet?.name || 'จุดจำหน่ายไม่ระบุชื่อ';
   document.getElementById('view-status').textContent = STATUS_LABEL[status] || STATUS_LABEL.unknown;
 
-  document.getElementById('view-updated').textContent = outlet?.updated_at
+  const updatedText = outlet?.updated_at
     ? `อัปเดตล่าสุด: ${new Date(outlet.updated_at).toLocaleString('th-TH')}`
     : 'โหมดดูอย่างเดียว (ล็อกอิน Google เพื่อแก้ไขข้อมูล)';
+  document.getElementById('view-updated').textContent =
+    `${STORE_TYPE_LABEL[storeType] || STORE_TYPE_LABEL.other} • ${updatedText}`;
 
   const prodWrap = document.getElementById('view-products');
   prodWrap.innerHTML = '';
@@ -448,6 +502,7 @@ function openPanel(outlet, coords = null) {
 
   document.getElementById('panel-title').textContent = editingId ? 'อัปเดตสถานะร้าน' : 'เพิ่มร้านค้าใหม่';
   document.getElementById('inp-name').value = outlet?.name || '';
+  if (selStoreType) selStoreType.value = normalizeStoreType(outlet);
   setCoordInputs(draftCoords);
   document.getElementById('sel-status').value = outlet?.status || 'unknown';
   document.getElementById('inp-notes').value = outlet?.notes || '';
@@ -533,15 +588,17 @@ async function saveNow() {
   const name = document.getElementById('inp-name').value.trim();
   if (!name) return alert('กรุณากรอกชื่อร้าน');
 
+  const storeType = selStoreType?.value || 'other';
   const status = document.getElementById('sel-status').value || 'unknown';
   const notes = document.getElementById('inp-notes').value.trim();
   const products = Array.from(document.querySelectorAll('.prod:checked')).map((el) => el.value);
 
   if (editingId) {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('outlets')
       .update({
         name,
+        store_type: storeType,
         status,
         products,
         notes,
@@ -552,9 +609,26 @@ async function saveNow() {
       .eq('id', editingId)
       .select()
       .single();
+
+    if (error && /store_type/i.test(error.message)) {
+      ({ data, error } = await supabase
+        .from('outlets')
+        .update({
+          name,
+          status,
+          products,
+          notes,
+          geom: `POINT(${coords.lng} ${coords.lat})`,
+          updated_by: currentUser.email,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', editingId)
+        .select()
+        .single());
+    }
     if (error) return alert('บันทึกไม่สำเร็จ: ' + error.message);
 
-    upsertMarker(data);
+    upsertMarker({ ...data, store_type: data.store_type || storeType });
     await supabase.from('outlet_logs').insert({
       outlet_id: data.id,
       status,
@@ -563,10 +637,11 @@ async function saveNow() {
       editor_email: currentUser.email,
     });
   } else {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('outlets')
       .insert({
         name,
+        store_type: storeType,
         status,
         products,
         notes,
@@ -575,9 +650,24 @@ async function saveNow() {
       })
       .select()
       .single();
+
+    if (error && /store_type/i.test(error.message)) {
+      ({ data, error } = await supabase
+        .from('outlets')
+        .insert({
+          name,
+          status,
+          products,
+          notes,
+          geom: `POINT(${coords.lng} ${coords.lat})`,
+          updated_by: currentUser.email,
+        })
+        .select()
+        .single());
+    }
     if (error) return alert('เพิ่มร้านไม่สำเร็จ: ' + error.message);
 
-    upsertMarker(data);
+    upsertMarker({ ...data, store_type: data.store_type || storeType });
     await supabase.from('outlet_logs').insert({
       outlet_id: data.id,
       status,
@@ -670,7 +760,8 @@ async function loadAllOutlets() {
     const id = normalizeId(outlet.id);
     seenIds.add(id);
 
-    const normalized = { ...outlet, id, lat: coords.lat, lng: coords.lng };
+    const storeType = normalizeStoreType(outlet);
+    const normalized = { ...outlet, id, store_type: storeType, lat: coords.lat, lng: coords.lng };
     const icon = makeIcon(normalized.status);
 
     if (markers.has(id)) {
