@@ -443,6 +443,55 @@
           padding: 7px 9px;
           font-size: 11px;
         }
+
+        /* ป้าย / Legend ไทย-เดนมาร์ค (อ.ส.ค.) */
+.legend-item--tdm,
+[data-legend="tdm"],
+.tdm-badge {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+  color: #b91c1c;
+  white-space: nowrap;
+  flex-shrink: 0;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+/* จุดแดงมีขอบจาง */
+.legend-item--tdm .dot,
+.tdm-badge .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #c8102e;
+  box-shadow: 0 0 0 5px rgba(200, 16, 46, 0.16);
+  flex: 0 0 auto;
+}
+
+/* กล่องรวมป้ายบนมือถือ: ให้ห่อบรรทัดและเลื่อนแนวนอนได้ ไม่โดนตัดทิ้ง */
+@media (max-width: 768px) {
+  .legend,
+  .map-legend,
+  .header-badges {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: visible;
+    position: relative;
+    z-index: 30;
+  }
+
+  .legend-item--tdm,
+  [data-legend="tdm"],
+  .tdm-badge {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+}
       }
     </style>
   </head>
