@@ -24,7 +24,9 @@
         --radius: 10px;
       }
 
-      * {
+      *,
+      *::before,
+      *::after {
         box-sizing: border-box;
       }
 
@@ -138,6 +140,62 @@
         text-overflow: ellipsis;
       }
 
+      /* Filter Bar */
+      #filter-bar {
+        position: fixed;
+        top: 68px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 850;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 10px;
+        max-width: calc(100vw - 24px);
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(8px);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      #filter-bar::-webkit-scrollbar {
+        display: none;
+      }
+
+      #filter-bar select,
+      #filter-bar input,
+      #filter-bar button {
+        font-family: inherit;
+        font-size: 12px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #fff;
+        color: var(--text-main);
+        white-space: nowrap;
+        outline: none;
+      }
+
+      #filter-bar input {
+        min-width: 170px;
+      }
+
+      #filter-bar select:focus,
+      #filter-bar input:focus {
+        border-color: var(--td-blue);
+      }
+
+      #btn-reset-filter {
+        background: var(--bg-subtle) !important;
+        cursor: pointer;
+        font-weight: 500;
+      }
+      #btn-reset-filter:hover {
+        background: #e5e7eb !important;
+      }
+
       /* Map */
       #map {
         margin-top: 60px;
@@ -152,7 +210,7 @@
         left: 12px;
         bottom: 20px;
         z-index: 800;
-        min-width: 175px;
+        min-width: 185px;
         background: rgba(255, 255, 255, 0.94);
         backdrop-filter: blur(8px);
         padding: 10px 12px;
@@ -167,6 +225,18 @@
         align-items: center;
         justify-content: space-between;
         gap: 10px;
+        padding: 2px 6px;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: background 0.15s ease;
+      }
+      .legend-item:hover {
+        background: var(--bg-subtle);
+      }
+      .legend-item.is-active {
+        background: #eff6ff;
+        color: var(--td-blue);
+        font-weight: 600;
       }
       .legend-label {
         display: inline-flex;
@@ -175,13 +245,14 @@
       }
       .legend-total {
         margin-top: 6px;
-        padding-top: 6px;
+        padding: 6px 6px 0;
         border-top: 1px solid var(--border);
         font-weight: 600;
         color: var(--td-red);
         display: flex;
         justify-content: space-between;
         gap: 10px;
+        cursor: pointer;
       }
       .dot {
         width: 10px;
@@ -474,6 +545,16 @@
         #user-label {
           display: none;
         }
+        #filter-bar {
+          top: 94px;
+          left: 8px;
+          right: 8px;
+          transform: none;
+          max-width: none;
+        }
+        #filter-bar input {
+          min-width: 130px;
+        }
         #map {
           margin-top: 86px;
           height: calc(100dvh - 86px);
@@ -501,26 +582,46 @@
       </div>
     </div>
 
+    <div id="filter-bar" aria-label="ตัวกรองจุดจำหน่าย">
+      <select id="sel-filter-status" aria-label="กรองตามสถานะ">
+        <option value="all">ทุกสถานะ</option>
+        <option value="available">🟢 มีจำหน่าย</option>
+        <option value="out_of_stock">🟡 หมด/ขาดสต็อก</option>
+        <option value="not_sold">🔴 ไม่ขาย</option>
+        <option value="unknown">⚪ ยังไม่สำรวจ</option>
+      </select>
+
+      <select id="sel-filter-product" aria-label="กรองตามกลุ่มสินค้า">
+        <option value="all">ทุกกลุ่มสินค้า</option>
+        <option value="UHT">UHT</option>
+        <option value="พาสเจอร์ไรส์">พาสเจอร์ไรส์</option>
+        <option value="โยเกิร์ต">โยเกิร์ต</option>
+      </select>
+
+      <input id="inp-search" type="search" placeholder="ค้นหาชื่อร้าน / หมายเหตุ..." aria-label="ค้นหาร้าน" />
+      <button id="btn-reset-filter" type="button">ล้างตัวกรอง</button>
+    </div>
+
     <div id="map"></div>
 
     <div class="legend" aria-label="คำอธิบายสีหมุด">
-      <div class="legend-item">
+      <div class="legend-item" data-status="available">
         <span class="legend-label"><span class="dot" style="background:#16a34a"></span> มีจำหน่าย</span>
         <strong id="count-available">0</strong>
       </div>
-      <div class="legend-item">
+      <div class="legend-item" data-status="out_of_stock">
         <span class="legend-label"><span class="dot" style="background:#eab308"></span> หมด/ขาดสต็อก</span>
         <strong id="count-out_of_stock">0</strong>
       </div>
-      <div class="legend-item">
+      <div class="legend-item" data-status="not_sold">
         <span class="legend-label"><span class="dot" style="background:#dc2626"></span> ไม่ขาย</span>
         <strong id="count-not_sold">0</strong>
       </div>
-      <div class="legend-item">
+      <div class="legend-item" data-status="unknown">
         <span class="legend-label"><span class="dot" style="background:#9ca3af"></span> ยังไม่สำรวจ</span>
         <strong id="count-unknown">0</strong>
       </div>
-      <div class="legend-total">
+      <div class="legend-total" data-status="all">
         <span>รวมหมุดทั้งหมด</span>
         <strong id="count-total">0</strong>
       </div>
