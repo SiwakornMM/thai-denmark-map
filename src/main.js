@@ -80,6 +80,11 @@ const btnSave = document.getElementById('btn-save');
 const btnDelete = document.getElementById('btn-delete');
 const userLabel = document.getElementById('user-label');
 
+const selFilterStatus = document.getElementById('sel-filter-status');
+const selFilterProduct = document.getElementById('sel-filter-product');
+const inpSearch = document.getElementById('inp-search');
+const btnResetFilter = document.getElementById('btn-reset-filter');
+
 function normalizeId(id) {
   const num = Number(id);
   return Number.isFinite(num) ? num : id;
@@ -87,6 +92,23 @@ function normalizeId(id) {
 
 function getPaddedBounds() {
   return map.getBounds().pad(0.15);
+}
+
+function normalizeProducts(products) {
+  if (Array.isArray(products)) return products.map((p) => String(p).trim());
+  if (typeof products === 'string') {
+    try {
+      const parsed = JSON.parse(products);
+      if (Array.isArray(parsed)) return parsed.map((p) => String(p).trim());
+    } catch {
+      return products
+        .replace(/^\{|\}$/g, '')
+        .split(',')
+        .map((p) => p.replace(/^"|"$/g, '').trim())
+        .filter(Boolean);
+    }
+  }
+  return [];
 }
 
 function matchesFilter(outlet) {
@@ -105,7 +127,7 @@ function matchesFilter(outlet) {
   }
 
   if (activeProductFilter !== 'all') {
-    const prods = outlet.products || [];
+    const prods = normalizeProducts(outlet.products);
     if (!prods.includes(activeProductFilter)) return false;
   }
 
@@ -165,24 +187,60 @@ function updateLegendCounts() {
   setText('count-total', markers.size);
 }
 
-function bindLegendFilters() {
-  const mapElToStatus = [
-    ['count-available', 'available'],
-    ['count-out_of_stock', 'out_of_stock'],
-    ['count-not_sold', 'not_sold'],
-    ['count-unknown', 'unknown'],
-    ['count-total', 'all'],
-  ];
+function syncFilterUi() {
+  if (selFilterStatus) selFilterStatus.value = activeStatusFilter;
+  if (selFilterProduct) selFilterProduct.value = activeProductFilter;
+  if (inpSearch && inpSearch.value !== searchQuery) inpSearch.value = searchQuery;
 
-  mapElToStatus.forEach(([elId, statusKey]) => {
-    const target = document.getElementById(elId)?.parentElement;
-    if (!target) return;
+  document.querySelectorAll('.legend .legend-item').forEach((el) => {
+    const st = el.getAttribute('data-status');
+    el.classList.toggle('is-active', activeStatusFilter !== 'all' && activeStatusFilter === st);
+  });
+}
+
+function bindLegendFilters() {
+  const targets = document.querySelectorAll('.legend .legend-item, .legend .legend-total');
+  targets.forEach((target) => {
     target.style.cursor = 'pointer';
     target.onclick = () => {
+      const statusKey = target.getAttribute('data-status') || 'all';
       activeStatusFilter =
         statusKey === 'all' || activeStatusFilter === statusKey ? 'all' : statusKey;
+      syncFilterUi();
       applyFiltersToCluster();
     };
+  });
+}
+
+if (selFilterStatus) {
+  selFilterStatus.addEventListener('change', () => {
+    activeStatusFilter = selFilterStatus.value || 'all';
+    syncFilterUi();
+    applyFiltersToCluster();
+  });
+}
+
+if (selFilterProduct) {
+  selFilterProduct.addEventListener('change', () => {
+    activeProductFilter = selFilterProduct.value || 'all';
+    applyFiltersToCluster();
+  });
+}
+
+if (inpSearch) {
+  inpSearch.addEventListener('input', () => {
+    searchQuery = inpSearch.value.trim();
+    applyFiltersToCluster();
+  });
+}
+
+if (btnResetFilter) {
+  btnResetFilter.addEventListener('click', () => {
+    activeStatusFilter = 'all';
+    activeProductFilter = 'all';
+    searchQuery = '';
+    syncFilterUi();
+    applyFiltersToCluster();
   });
 }
 
@@ -323,7 +381,7 @@ function renderViewCard(outlet, coords) {
 
   const prodWrap = document.getElementById('view-products');
   prodWrap.innerHTML = '';
-  const products = outlet?.products || [];
+  const products = normalizeProducts(outlet?.products);
   if (products.length > 0) {
     products.forEach((p) => {
       const chip = document.createElement('span');
@@ -373,7 +431,7 @@ function openPanel(outlet, coords = null) {
   document.getElementById('sel-status').value = outlet?.status || 'unknown';
   document.getElementById('inp-notes').value = outlet?.notes || '';
 
-  const selected = new Set(outlet?.products || []);
+  const selected = new Set(normalizeProducts(outlet?.products));
   document.querySelectorAll('.prod').forEach((cb) => {
     cb.checked = selected.has(cb.value);
   });
@@ -646,6 +704,7 @@ supabase
   })
   .subscribe();
 
+syncFilterUi();
 bindLegendFilters();
 loadOutletsInCurrentBounds();
 setTimeout(() => map.invalidateSize(), 200);
