@@ -29,8 +29,6 @@ const THAILAND_BOUNDS = L.latLngBounds(
   [20.6, 105.8]
 );
 
-const BOUNDS_DEBOUNCE_MS = 250;
-
 const map = L.map('map', {
   preferCanvas: true,
   maxBounds: THAILAND_BOUNDS,
@@ -64,8 +62,6 @@ let addMode = false;
 let draftCoords = null;
 let editingId = null;
 let activeOutlet = null;
-let boundsFetchTimer = null;
-let boundsFetchSeq = 0;
 
 let activeStatusFilter = 'all';   // 'all' | 'available' | 'out_of_stock' | 'not_sold' | 'unknown'
 let activeProductFilter = 'all';  // 'all' หรือชื่อกลุ่มสินค้าใน .prod
@@ -91,10 +87,6 @@ const btnResetFilter = document.getElementById('btn-reset-filter');
 function normalizeId(id) {
   const num = Number(id);
   return Number.isFinite(num) ? num : id;
-}
-
-function getPaddedBounds() {
-  return map.getBounds().pad(0.5);
 }
 
 function normalizeProducts(products) {
@@ -398,23 +390,6 @@ function upsertMarker(outlet, { updateLegend = true } = {}) {
   if (updateLegend) updateLegendCounts();
 }
 
-function pruneMarkersOutsideBounds(bounds) {
-  const toRemove = [];
-  markers.forEach((m, id) => {
-    if (editingId !== null && normalizeId(editingId) === id) return;
-    if (activeOutlet && normalizeId(activeOutlet.id) === id && panel.style.display === 'block') return;
-    if (!bounds.contains(m.getLatLng())) {
-      toRemove.push(id);
-    }
-  });
-
-  if (toRemove.length > 0) {
-    const layers = toRemove.map((id) => markers.get(id)).filter(Boolean);
-    cluster.removeLayers(layers);
-    toRemove.forEach((id) => markers.delete(id));
-  }
-}
-
 function renderViewCard(outlet, coords) {
   const status = outlet?.status || 'unknown';
   document.getElementById('view-title').textContent = outlet?.name || 'จุดจำหน่ายไม่ระบุชื่อ';
@@ -659,23 +634,11 @@ if (btnDelete) {
   };
 }
 
-async function loadOutletsInCurrentBounds() {
-  const seq = ++boundsFetchSeq;
-  const bounds = getPaddedBounds();
-  const sw = bounds.getSouthWest();
-  const ne = bounds.getNorthEast();
-
-  const { data, error } = await supabase.rpc('get_outlets_in_bounds', {
-    min_lat: sw.lat,
-    min_lng: sw.lng,
-    max_lat: ne.lat,
-    max_lng: ne.lng,
-  });
-
-  if (seq !== boundsFetchSeq) return;
+async function loadAllOutlets() {
+  const { data, error } = await supabase.from('outlets').select('*');
 
   if (error) {
-    console.error('loadOutletsInCurrentBounds error:', error);
+    console.error('loadAllOutlets error:', error);
     return;
   }
 
@@ -704,28 +667,13 @@ async function loadOutletsInCurrentBounds() {
     }
   });
 
-  pruneMarkersOutsideBounds(bounds);
   applyFiltersToCluster();
   updateLegendCounts();
 
-  console.log('[bounds-load]', {
-    dbRows: rows.length,
-    skippedNoCoords,
-    markersInMemory: markers.size,
-    activeStatusFilter,
-    activeProductFilter,
-    searchQuery,
-  });
+  if (skippedNoCoords > 0) {
+    console.log('skippedNoCoords:', skippedNoCoords);
+  }
 }
-
-function scheduleBoundsLoad() {
-  clearTimeout(boundsFetchTimer);
-  boundsFetchTimer = setTimeout(() => {
-    loadOutletsInCurrentBounds();
-  }, BOUNDS_DEBOUNCE_MS);
-}
-
-map.on('moveend', scheduleBoundsLoad);
 
 supabase.auth.onAuthStateChange((_event, session) => {
   currentUser = session?.user || null;
@@ -750,18 +698,12 @@ supabase
       return;
     }
     if (payload.new) {
-      const coords = extractCoords(payload.new);
-      if (!coords) return;
-      const bounds = getPaddedBounds();
-      const id = normalizeId(payload.new.id);
-      if (bounds.contains([coords.lat, coords.lng]) || markers.has(id)) {
-        upsertMarker(payload.new);
-      }
+      upsertMarker(payload.new);
     }
   })
   .subscribe();
 
 syncFilterUi();
 bindLegendFilters();
-loadOutletsInCurrentBounds();
+loadAllOutlets();
 setTimeout(() => map.invalidateSize(), 200);
