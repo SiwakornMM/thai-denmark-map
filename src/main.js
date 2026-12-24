@@ -25,13 +25,9 @@ const STATUS_LABEL = {
 };
 
 const STORE_TYPE_LABEL = {
-  minimark: '🏪 มินิมาร์ท',
+  minimark: '🏪 มินิมาร์ท / ร้านสะดวกซื้อ',
   grocery: '🛒 ร้านโชห่วย',
   mall: '🏬 ห้าง / ซูเปอร์ฯ',
-  convenience: '⏱️ ร้านสะดวกซื้อ',
-  wholesale: '📦 ขายปลีก-ส่ง',
-  milk_outlet: '🥛 จุดจำหน่ายนม',
-  other: '📌 อื่นๆ',
 };
 
 const THAILAND_BOUNDS = L.latLngBounds(
@@ -75,7 +71,7 @@ let activeOutlet = null;
 
 let activeStatusFilter = 'all';   // 'all' | 'available' | 'out_of_stock' | 'not_sold' | 'unknown'
 let activeProductFilter = 'all';  // 'all' หรือชื่อกลุ่มสินค้าใน .prod
-let activeStoreTypeFilter = 'all'; // 'all' | 'minimark' | 'grocery' | 'mall' | 'convenience' | 'wholesale' | 'milk_outlet' | 'other'
+let activeStoreTypeFilter = 'all'; // 'all' | 'minimark' | 'grocery' | 'mall'
 let searchQuery = '';
 
 const panel = document.getElementById('panel');
@@ -126,18 +122,19 @@ function normalizeStoreType(outlet) {
     .trim()
     .toLowerCase();
 
+  if (raw === 'convenience') return 'minimark';
   if (Object.prototype.hasOwnProperty.call(STORE_TYPE_LABEL, raw)) {
     return raw;
   }
 
   const text = `${outlet?.name || ''} ${outlet?.notes || ''}`.toLowerCase();
-  if (/thai-?denmark|ไทย-?เดนมาร์ค|นมสด|จุดจำหน่ายนม/.test(text)) return 'milk_outlet';
-  if (/7-?eleven|เซเว่น|lawson|familymart|convenience/.test(text)) return 'convenience';
-  if (/มินิมาร์ท|mini\s*mart|โก\s*เฟรช|go\s*fresh|cj|มินิ\s*บิ๊ก\s*ซี|3c\s*happy/.test(text)) return 'minimark';
-  if (/ห้าง|โลตัส|lotus|บิ๊ก\s*ซี|big\s*c|แม็คโคร|makro|เซ็นทรัล|โรบินสัน|ซุปเปอร์|supermarket|เฟรซ\s*มาร์เก็ต/.test(text)) return 'mall';
-  if (/ขายส่ง|ขายปลีก-ส่ง|ยกลัง|wholesale|ค้าส่ง/.test(text)) return 'wholesale';
-  if (/โชห่วย|ร้านค้า|grocery|kiosk|plant/.test(text)) return 'grocery';
-  return 'other';
+  if (/7-?eleven|เซเว่น|lawson|familymart|convenience|มินิมาร์ท|mini\s*mart|โก\s*เฟรช|go\s*fresh|cj|มินิ\s*บิ๊ก\s*ซี|3c\s*happy/.test(text)) {
+    return 'minimark';
+  }
+  if (/ห้าง|โลตัส|lotus|บิ๊ก\s*ซี|big\s*c|แม็คโคร|makro|เซ็นทรัล|โรบินสัน|ซุปเปอร์|supermarket|เฟรซ\s*มาร์เก็ต/.test(text)) {
+    return 'mall';
+  }
+  return 'grocery';
 }
 
 function setCoordInputs(coords) {
@@ -203,7 +200,7 @@ function matchesFilter(outlet) {
   }
 
   if (activeStoreTypeFilter !== 'all') {
-    const storeType = outlet.store_type || normalizeStoreType(outlet);
+    const storeType = normalizeStoreType(outlet);
     if (storeType !== activeStoreTypeFilter) return false;
   }
 
@@ -451,7 +448,7 @@ function renderViewCard(outlet, coords) {
     ? `อัปเดตล่าสุด: ${new Date(outlet.updated_at).toLocaleString('th-TH')}`
     : 'โหมดดูอย่างเดียว (ล็อกอิน Google เพื่อแก้ไขข้อมูล)';
   document.getElementById('view-updated').textContent =
-    `${STORE_TYPE_LABEL[storeType] || STORE_TYPE_LABEL.other} • ${updatedText}`;
+    `${STORE_TYPE_LABEL[storeType] || STORE_TYPE_LABEL.grocery} • ${updatedText}`;
 
   const prodWrap = document.getElementById('view-products');
   prodWrap.innerHTML = '';
@@ -588,7 +585,7 @@ async function saveNow() {
   const name = document.getElementById('inp-name').value.trim();
   if (!name) return alert('กรุณากรอกชื่อร้าน');
 
-  const storeType = selStoreType?.value || 'other';
+  const storeType = selStoreType?.value || 'grocery';
   const status = document.getElementById('sel-status').value || 'unknown';
   const notes = document.getElementById('inp-notes').value.trim();
   const products = Array.from(document.querySelectorAll('.prod:checked')).map((el) => el.value);
