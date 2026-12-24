@@ -93,6 +93,15 @@ const selFilterType = document.getElementById('sel-filter-type');
 const inpSearch = document.getElementById('inp-search');
 const btnResetFilter = document.getElementById('btn-reset-filter');
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function normalizeId(id) {
   const num = Number(id);
   return Number.isFinite(num) ? num : id;
@@ -154,6 +163,39 @@ function normalizeStoreType(outlet) {
   }
 
   return detectStoreTypeFromText(outlet) || 'grocery';
+}
+
+function buildTooltipHtml(outlet) {
+  const name = escapeHtml(outlet?.name || 'จุดจำหน่ายไม่ระบุชื่อ');
+  const statusLabel = escapeHtml(STATUS_LABEL[outlet?.status] || STATUS_LABEL.unknown);
+  const typeLabel = escapeHtml(STORE_TYPE_LABEL[normalizeStoreType(outlet)] || STORE_TYPE_LABEL.grocery);
+  const prods = normalizeProducts(outlet?.products);
+  const prodText = prods.length > 0 ? escapeHtml(prods.join(', ')) : 'ยังไม่ระบุสินค้า';
+  const notes = outlet?.notes?.trim()
+    ? `<div class="tt-note">${escapeHtml(outlet.notes.trim())}</div>`
+    : '';
+
+  return `
+    <strong>${name}</strong>
+    <div class="tt-sub">${typeLabel} • ${statusLabel}</div>
+    <div class="tt-sub">สินค้า: ${prodText}</div>
+    ${notes}
+  `;
+}
+
+function bindHoverTooltip(marker, outlet) {
+  const html = buildTooltipHtml(outlet);
+  if (marker.getTooltip()) {
+    marker.setTooltipContent(html);
+  } else {
+    marker.bindTooltip(html, {
+      direction: 'top',
+      offset: [0, -8],
+      sticky: true,
+      opacity: 0.98,
+      className: 'outlet-tooltip',
+    });
+  }
 }
 
 function setCoordInputs(coords) {
@@ -404,6 +446,7 @@ function buildMarker(outlet, coords) {
   const icon = makeIcon(normalized.status);
   const m = L.marker([coords.lat, coords.lng], { icon });
   m.data = normalized;
+  bindHoverTooltip(m, normalized);
   m.on('click', (e) => {
     L.DomEvent.stopPropagation(e);
     openPanel(m.data);
@@ -435,6 +478,7 @@ function upsertMarker(outlet, { updateLegend = true } = {}) {
     marker.setLatLng([coords.lat, coords.lng]);
     marker.setIcon(icon);
     marker.data = normalized;
+    bindHoverTooltip(marker, normalized);
   } else {
     ({ marker } = buildMarker(outlet, coords));
     markers.set(id, marker);
@@ -775,6 +819,7 @@ async function loadAllOutlets() {
       m.setLatLng([coords.lat, coords.lng]);
       m.setIcon(icon);
       m.data = normalized;
+      bindHoverTooltip(m, normalized);
     } else {
       const { marker } = buildMarker(outlet, coords);
       markers.set(id, marker);
