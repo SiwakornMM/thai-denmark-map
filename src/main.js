@@ -68,6 +68,7 @@ let addMode = false;
 let draftCoords = null;
 let editingId = null;
 let activeOutlet = null;
+let draggableMarker = null;
 
 let activeStatusFilter = 'all';
 let activeProductFilter = 'all';
@@ -81,6 +82,7 @@ const btnAdd = document.getElementById('btn-add');
 const btnLogin = document.getElementById('btn-login');
 const btnSave = document.getElementById('btn-save');
 const btnDelete = document.getElementById('btn-delete');
+const btnUseGps = document.getElementById('btn-use-gps');
 const userLabel = document.getElementById('user-label');
 
 const inpLat = document.getElementById('inp-lat');
@@ -243,6 +245,10 @@ function syncCoordsFromInputs({ panMap = false } = {}) {
   if (!parsed || parsed.invalid) return;
   draftCoords = { lat: parsed.lat, lng: parsed.lng };
 
+  if (draggableMarker) {
+    draggableMarker.setLatLng([draftCoords.lat, draftCoords.lng]);
+  }
+
   const gmaps = document.getElementById('btn-gmaps');
   if (gmaps) {
     gmaps.href = `https://www.google.com/maps/dir/?api=1&destination=${draftCoords.lat},${draftCoords.lng}`;
@@ -253,8 +259,89 @@ function syncCoordsFromInputs({ panMap = false } = {}) {
   }
 }
 
+function stopDraggingActiveMarker() {
+  if (!draggableMarker) return;
+  if (draggableMarker.dragging) draggableMarker.dragging.disable();
+  draggableMarker.off('dragend', handleMarkerDragEnd);
+  draggableMarker.setOpacity(1);
+  draggableMarker = null;
+}
+
+function handleMarkerDragEnd(e) {
+  const pos = e.target.getLatLng();
+  if (!THAILAND_BOUNDS.contains(pos)) {
+    alert('กรุณาลากหมุดให้อยู่ภายในขอบเขตประเทศไทย');
+    if (draftCoords) e.target.setLatLng([draftCoords.lat, draftCoords.lng]);
+    return;
+  }
+  draftCoords = { lat: pos.lat, lng: pos.lng };
+  setCoordInputs(draftCoords);
+
+  const gmaps = document.getElementById('btn-gmaps');
+  if (gmaps) {
+    gmaps.href = `https://www.google.com/maps/dir/?api=1&destination=${draftCoords.lat},${draftCoords.lng}`;
+    gmaps.style.display = 'inline-flex';
+  }
+}
+
+function enableDraggingForEditing() {
+  stopDraggingActiveMarker();
+  if (!currentUser || editingId === null) return;
+
+  const key = normalizeId(editingId);
+  const m = markers.get(key);
+  if (!m) return;
+
+  draggableMarker = m;
+  if (draggableMarker.dragging) draggableMarker.dragging.enable();
+  draggableMarker.on('dragend', handleMarkerDragEnd);
+  draggableMarker.setOpacity(0.85);
+}
+
 if (inpLat) inpLat.addEventListener('change', () => syncCoordsFromInputs({ panMap: true }));
 if (inpLng) inpLng.addEventListener('change', () => syncCoordsFromInputs({ panMap: true }));
+
+if (btnUseGps) {
+  btnUseGps.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      return alert('เบราว์เซอร์นี้ไม่รองรับการดึงพิกัด GPS');
+    }
+    btnUseGps.disabled = true;
+    btnUseGps.textContent = 'กำลังดึงพิกัด...';
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        btnUseGps.disabled = false;
+        btnUseGps.textContent = '📍 ใช้พิกัดปัจจุบัน';
+
+        if (!THAILAND_BOUNDS.contains([lat, lng])) {
+          return alert('ตำแหน่งปัจจุบันอยู่นอกขอบเขตประเทศไทย');
+        }
+
+        draftCoords = { lat, lng };
+        setCoordInputs(draftCoords);
+        if (draggableMarker) {
+          draggableMarker.setLatLng([lat, lng]);
+        }
+        map.panTo([lat, lng]);
+
+        const gmaps = document.getElementById('btn-gmaps');
+        if (gmaps) {
+          gmaps.href = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+          gmaps.style.display = 'inline-flex';
+        }
+      },
+      (err) => {
+        btnUseGps.disabled = false;
+        btnUseGps.textContent = '📍 ใช้พิกัดปัจจุบัน';
+        alert('ไม่สามารถดึงพิกัดได้: ' + err.message);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  });
+}
 
 function matchesFilter(outlet) {
   if (!outlet) return false;
@@ -474,6 +561,7 @@ function removeMarker(id) {
   const key = normalizeId(id);
   if (!markers.has(key)) return;
   const m = markers.get(key);
+  if (draggableMarker === m) stopDraggingActiveMarker();
   cluster.removeLayer(m);
   markers.delete(key);
   updateLegendCounts();
@@ -589,10 +677,12 @@ function openPanel(outlet, coords = null) {
   }
 
   syncPanelButtons();
+  enableDraggingForEditing();
   panel.style.display = 'block';
 }
 
 function closePanel() {
+  stopDraggingActiveMarker();
   activeOutlet = null;
   editingId = null;
   panel.style.display = 'none';
@@ -905,6 +995,7 @@ supabase.auth.onAuthStateChange((_event, session) => {
     btnAdd.disabled = true;
   }
   syncPanelButtons();
+  enableDraggingForEditing();
   requestAnimationFrame(syncChromeMetrics);
 });
 
