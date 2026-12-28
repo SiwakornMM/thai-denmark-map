@@ -286,6 +286,47 @@
         background: #f8fafc;
         border: 1px solid #e2e8f0;
       }
+      .tt-badge--agent {
+        background: #fef2f2;
+        color: #c8102e;
+        border: 1px solid #fecaca;
+        font-weight: 600;
+      }
+      .view-agent-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #fef2f2;
+        color: #c8102e;
+        border: 1px solid #fecaca;
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 10px;
+      }
+      #sel-agent,
+      #inp-agent-custom {
+        width: 100%;
+        font-family: inherit;
+        font-size: 15px;
+        padding: 9px 12px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: #fafafa;
+        color: var(--text-main);
+        outline: none;
+        transition: border-color 0.15s;
+      }
+      #sel-agent:focus,
+      #inp-agent-custom:focus {
+        border-color: var(--td-blue);
+        background: #fff;
+      }
+      #inp-agent-custom {
+        margin-top: 6px;
+        display: none;
+      }
       .tt-prods {
         display: flex;
         flex-wrap: wrap;
@@ -801,6 +842,10 @@
         <option value="minimark">🏪 มินิมาร์ท / ร้านสะดวกซื้อ</option>
         <option value="grocery">🛒 ร้านโชห่วย</option>
         <option value="mall">🏬 ห้าง / ซูเปอร์ฯ</option>
+        <select id="sel-filter-agent" aria-label="กรองตามเอเย่นต์">
+          <option value="all">ทุกเอเย่นต์</option>
+          <option value="none">⚪ ยังไม่ระบุเอเย่นต์</option>
+        </select>
       </select>
 
       <input id="inp-search" type="search" placeholder="ค้นหาชื่อร้าน / หมายเหตุ..." aria-label="ค้นหาร้าน" />
@@ -841,6 +886,7 @@
           <span id="view-status" class="status-badge">⚪ ยังไม่เคยสำรวจ</span>
         </div>
         <div id="view-updated" class="view-meta"></div>
+        <div id="view-agent" class="view-agent-badge" style="display:none"></div>
         <div id="view-products" class="view-chips"></div>
         <div id="view-notes" class="view-notes">ไม่มีหมายเหตุ</div>
         <div class="view-actions">
@@ -874,6 +920,14 @@
 
         <div class="field">
           <label class="field-label" for="sel-store-type">ประเภทร้านค้า</label>
+          <div class="field">
+            <label class="field-label" for="sel-agent">เอเย่นต์บริษัทที่ดูแล</label>
+            <select id="sel-agent">
+              <option value="">— ยังไม่ระบุเอเย่นต์ —</option>
+              <option value="__custom__">+ พิมพ์ชื่อเอเย่นต์เอง...</option>
+            </select>
+            <input id="inp-agent-custom" type="text" placeholder="พิมพ์ชื่อเอเย่นต์ เช่น agent06 หรือชื่อบริษัท" />
+          </div>
           <select id="sel-store-type">
             <option value="grocery">🛒 ร้านโชห่วย</option>
             <option value="minimark">🏪 มินิมาร์ท / ร้านสะดวกซื้อ</option>
