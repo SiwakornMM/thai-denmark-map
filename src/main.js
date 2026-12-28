@@ -30,6 +30,8 @@ const STORE_TYPE_LABEL = {
   mall: '🏬 ห้าง / ซูเปอร์ฯ',
 };
 
+const DEFAULT_AGENTS = ['agent01', 'agent02', 'agent03', 'agent04', 'agent05'];
+
 const THAILAND_BOUNDS = L.latLngBounds(
   [5.5, 97.3],
   [20.6, 105.8]
@@ -73,6 +75,7 @@ let draggableMarker = null;
 let activeStatusFilter = 'all';
 let activeProductFilter = 'all';
 let activeStoreTypeFilter = 'all';
+let activeAgentFilter = 'all';
 let searchQuery = '';
 
 const panel = document.getElementById('panel');
@@ -88,10 +91,13 @@ const userLabel = document.getElementById('user-label');
 const inpLat = document.getElementById('inp-lat');
 const inpLng = document.getElementById('inp-lng');
 const selStoreType = document.getElementById('sel-store-type');
+const selAgent = document.getElementById('sel-agent');
+const inpAgentCustom = document.getElementById('inp-agent-custom');
 
 const selFilterStatus = document.getElementById('sel-filter-status');
 const selFilterProduct = document.getElementById('sel-filter-product');
 const selFilterType = document.getElementById('sel-filter-type');
+const selFilterAgent = document.getElementById('sel-filter-agent');
 const inpSearch = document.getElementById('inp-search');
 const btnResetFilter = document.getElementById('btn-reset-filter');
 
@@ -107,6 +113,10 @@ function escapeHtml(value) {
 function normalizeId(id) {
   const num = Number(id);
   return Number.isFinite(num) ? num : id;
+}
+
+function normalizeAgent(outlet) {
+  return String(outlet?.agent ?? '').trim();
 }
 
 function normalizeProducts(products) {
@@ -167,6 +177,81 @@ function normalizeStoreType(outlet) {
   return detectStoreTypeFromText(outlet) || 'grocery';
 }
 
+function syncAgentOptions() {
+  const agentSet = new Set(DEFAULT_AGENTS);
+  markers.forEach((m) => {
+    const a = normalizeAgent(m.data);
+    if (a) agentSet.add(a);
+  });
+  const sorted = Array.from(agentSet).sort((a, b) => a.localeCompare(b, 'th'));
+
+  if (selFilterAgent) {
+    const current = activeAgentFilter;
+    selFilterAgent.innerHTML =
+      `<option value="all">ทุกเอเย่นต์</option>` +
+      sorted.map((a) => `<option value="${escapeHtml(a)}">👤 ${escapeHtml(a)}</option>`).join('') +
+      `<option value="none">⚪ ยังไม่ระบุเอเย่นต์</option>`;
+    selFilterAgent.value =
+      current === 'all' || current === 'none' || agentSet.has(current) ? current : 'all';
+    activeAgentFilter = selFilterAgent.value;
+  }
+
+  if (selAgent) {
+    const currentVal = selAgent.value;
+    selAgent.innerHTML =
+      `<option value="">— ยังไม่ระบุเอเย่นต์ —</option>` +
+      sorted.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('') +
+      `<option value="__custom__">+ พิมพ์ชื่อเอเย่นต์เอง...</option>`;
+    if (currentVal && (agentSet.has(currentVal) || currentVal === '__custom__')) {
+      selAgent.value = currentVal;
+    }
+  }
+}
+
+if (selAgent) {
+  selAgent.addEventListener('change', () => {
+    if (!inpAgentCustom) return;
+    const isCustom = selAgent.value === '__custom__';
+    inpAgentCustom.style.display = isCustom ? 'block' : 'none';
+    if (isCustom) inpAgentCustom.focus();
+  });
+}
+
+function getSelectedAgentValue() {
+  if (!selAgent) return '';
+  if (selAgent.value === '__custom__') {
+    return (inpAgentCustom?.value || '').trim();
+  }
+  return selAgent.value.trim();
+}
+
+function setAgentFormValue(agentVal) {
+  if (!selAgent) return;
+  const val = String(agentVal || '').trim();
+  if (!val) {
+    selAgent.value = '';
+    if (inpAgentCustom) {
+      inpAgentCustom.value = '';
+      inpAgentCustom.style.display = 'none';
+    }
+    return;
+  }
+  const hasOption = Array.from(selAgent.options).some((opt) => opt.value === val);
+  if (hasOption) {
+    selAgent.value = val;
+    if (inpAgentCustom) {
+      inpAgentCustom.value = '';
+      inpAgentCustom.style.display = 'none';
+    }
+  } else {
+    selAgent.value = '__custom__';
+    if (inpAgentCustom) {
+      inpAgentCustom.value = val;
+      inpAgentCustom.style.display = 'block';
+    }
+  }
+}
+
 function buildTooltipHtml(outlet) {
   const status = outlet?.status || 'unknown';
   const color = STATUS_COLOR[status] || STATUS_COLOR.unknown;
@@ -175,6 +260,10 @@ function buildTooltipHtml(outlet) {
   const typeLabel = escapeHtml(
     STORE_TYPE_LABEL[normalizeStoreType(outlet)] || STORE_TYPE_LABEL.grocery
   );
+  const agent = normalizeAgent(outlet);
+  const agentBadgeHtml = agent
+    ? `<span class="tt-badge tt-badge--agent">👤 ${escapeHtml(agent)}</span>`
+    : '';
   const prods = normalizeProducts(outlet?.products);
   const prodHtml =
     prods.length > 0
@@ -194,6 +283,7 @@ function buildTooltipHtml(outlet) {
       <div class="tt-meta">
         <span class="tt-badge">${typeLabel}</span>
         <span class="tt-badge tt-badge--status">${statusLabel}</span>
+        ${agentBadgeHtml}
       </div>
       <div class="tt-prods">${prodHtml}</div>
       ${noteHtml}
@@ -360,12 +450,22 @@ function matchesFilter(outlet) {
     if (storeType !== activeStoreTypeFilter) return false;
   }
 
+  if (activeAgentFilter !== 'all') {
+    const agent = normalizeAgent(outlet);
+    if (activeAgentFilter === 'none') {
+      if (agent !== '') return false;
+    } else if (agent !== activeAgentFilter) {
+      return false;
+    }
+  }
+
   if (searchQuery) {
     const q = searchQuery.toLowerCase();
     const name = (outlet.name || '').toLowerCase();
     const notes = (outlet.notes || '').toLowerCase();
     const typeLabel = (STORE_TYPE_LABEL[normalizeStoreType(outlet)] || '').toLowerCase();
-    if (!name.includes(q) && !notes.includes(q) && !typeLabel.includes(q)) return false;
+    const agent = normalizeAgent(outlet).toLowerCase();
+    if (!name.includes(q) && !notes.includes(q) && !typeLabel.includes(q) && !agent.includes(q)) return false;
   }
 
   return true;
@@ -421,6 +521,7 @@ function syncFilterUi() {
   if (selFilterStatus) selFilterStatus.value = activeStatusFilter;
   if (selFilterProduct) selFilterProduct.value = activeProductFilter;
   if (selFilterType) selFilterType.value = activeStoreTypeFilter;
+  if (selFilterAgent) selFilterAgent.value = activeAgentFilter;
   if (inpSearch && inpSearch.value !== searchQuery) inpSearch.value = searchQuery;
 
   document.querySelectorAll('.legend .legend-item').forEach((el) => {
@@ -465,6 +566,13 @@ if (selFilterType) {
   });
 }
 
+if (selFilterAgent) {
+  selFilterAgent.addEventListener('change', () => {
+    activeAgentFilter = selFilterAgent.value || 'all';
+    applyFiltersToCluster();
+  });
+}
+
 if (inpSearch) {
   inpSearch.addEventListener('input', () => {
     searchQuery = inpSearch.value.trim();
@@ -477,6 +585,7 @@ if (btnResetFilter) {
     activeStatusFilter = 'all';
     activeProductFilter = 'all';
     activeStoreTypeFilter = 'all';
+    activeAgentFilter = 'all';
     searchQuery = '';
     syncFilterUi();
     applyFiltersToCluster();
@@ -545,7 +654,8 @@ function makeIcon(status) {
 function buildMarker(outlet, coords) {
   const id = normalizeId(outlet.id);
   const storeType = normalizeStoreType(outlet);
-  const normalized = { ...outlet, id, store_type: storeType, lat: coords.lat, lng: coords.lng };
+  const agent = normalizeAgent(outlet);
+  const normalized = { ...outlet, id, store_type: storeType, agent, lat: coords.lat, lng: coords.lng };
   const icon = makeIcon(normalized.status);
   const m = L.marker([coords.lat, coords.lng], { icon });
   m.data = normalized;
@@ -565,6 +675,7 @@ function removeMarker(id) {
   cluster.removeLayer(m);
   markers.delete(key);
   updateLegendCounts();
+  syncAgentOptions();
 }
 
 function upsertMarker(outlet, { updateLegend = true } = {}) {
@@ -573,7 +684,8 @@ function upsertMarker(outlet, { updateLegend = true } = {}) {
 
   const id = normalizeId(outlet.id);
   const storeType = normalizeStoreType(outlet);
-  const normalized = { ...outlet, id, store_type: storeType, lat: coords.lat, lng: coords.lng };
+  const agent = normalizeAgent(outlet);
+  const normalized = { ...outlet, id, store_type: storeType, agent, lat: coords.lat, lng: coords.lng };
   const icon = makeIcon(normalized.status);
 
   let marker;
@@ -594,7 +706,10 @@ function upsertMarker(outlet, { updateLegend = true } = {}) {
     cluster.removeLayer(marker);
   }
 
-  if (updateLegend) updateLegendCounts();
+  if (updateLegend) {
+    updateLegendCounts();
+    syncAgentOptions();
+  }
 }
 
 function renderViewCard(outlet, coords) {
@@ -608,6 +723,17 @@ function renderViewCard(outlet, coords) {
     : 'โหมดดูอย่างเดียว (ล็อกอิน Google เพื่อแก้ไขข้อมูล)';
   document.getElementById('view-updated').textContent =
     `${STORE_TYPE_LABEL[storeType] || STORE_TYPE_LABEL.grocery} • ${updatedText}`;
+
+  const viewAgentEl = document.getElementById('view-agent');
+  if (viewAgentEl) {
+    const agent = normalizeAgent(outlet);
+    if (agent) {
+      viewAgentEl.textContent = `👤 ดูแลโดย: ${agent}`;
+      viewAgentEl.style.display = 'inline-flex';
+    } else {
+      viewAgentEl.style.display = 'none';
+    }
+  }
 
   const prodWrap = document.getElementById('view-products');
   prodWrap.innerHTML = '';
@@ -659,6 +785,7 @@ function openPanel(outlet, coords = null) {
   document.getElementById('panel-title').textContent = editingId ? 'อัปเดตสถานะร้าน' : 'เพิ่มร้านค้าใหม่';
   document.getElementById('inp-name').value = outlet?.name || '';
   if (selStoreType) selStoreType.value = normalizeStoreType(outlet);
+  setAgentFormValue(normalizeAgent(outlet));
   setCoordInputs(draftCoords);
   document.getElementById('sel-status').value = outlet?.status || 'unknown';
   document.getElementById('inp-notes').value = outlet?.notes || '';
@@ -747,6 +874,7 @@ async function saveNow() {
   if (!name) return alert('กรุณากรอกชื่อร้าน');
 
   const storeType = selStoreType?.value || 'grocery';
+  const agent = getSelectedAgentValue();
   const status = document.getElementById('sel-status').value || 'unknown';
   const notes = document.getElementById('inp-notes').value.trim();
   const products = Array.from(document.querySelectorAll('.prod:checked')).map((el) => el.value);
@@ -757,6 +885,7 @@ async function saveNow() {
       .update({
         name,
         store_type: storeType,
+        agent,
         status,
         products,
         notes,
@@ -768,7 +897,7 @@ async function saveNow() {
       .select()
       .single();
 
-    if (error && /store_type/i.test(error.message)) {
+    if (error && /store_type|agent/i.test(error.message)) {
       ({ data, error } = await supabase
         .from('outlets')
         .update({
@@ -786,9 +915,10 @@ async function saveNow() {
     }
     if (error) return alert('บันทึกไม่สำเร็จ: ' + error.message);
 
-    upsertMarker({ ...data, store_type: data.store_type || storeType });
+    upsertMarker({ ...data, store_type: data.store_type || storeType, agent: data.agent ?? agent });
     const { error: logError } = await supabase.from('outlet_logs').insert({
       outlet_id: data.id,
+      agent,
       status,
       products,
       notes,
@@ -801,6 +931,7 @@ async function saveNow() {
       .insert({
         name,
         store_type: storeType,
+        agent,
         status,
         products,
         notes,
@@ -810,7 +941,7 @@ async function saveNow() {
       .select()
       .single();
 
-    if (error && /store_type/i.test(error.message)) {
+    if (error && /store_type|agent/i.test(error.message)) {
       ({ data, error } = await supabase
         .from('outlets')
         .insert({
@@ -826,9 +957,10 @@ async function saveNow() {
     }
     if (error) return alert('เพิ่มร้านไม่สำเร็จ: ' + error.message);
 
-    upsertMarker({ ...data, store_type: data.store_type || storeType });
+    upsertMarker({ ...data, store_type: data.store_type || storeType, agent: data.agent ?? agent });
     const { error: logError } = await supabase.from('outlet_logs').insert({
       outlet_id: data.id,
+      agent,
       status,
       products,
       notes,
@@ -848,6 +980,7 @@ if (btnDelete) {
     if (!currentUser || !editingId) return alert('กรุณาล็อกอินก่อน');
     const targetId = editingId;
     const name = document.getElementById('inp-name').value.trim() || 'ร้านนี้';
+    const agent = getSelectedAgentValue();
     const products = Array.from(document.querySelectorAll('.prod:checked')).map((el) => el.value);
     const notes = document.getElementById('inp-notes').value.trim();
     if (!confirm(`ยืนยันลบหมุด "${name}" ถาวรใช่หรือไม่?`)) return;
@@ -859,7 +992,7 @@ if (btnDelete) {
       .select('id');
 
     if (error) {
-      return alert('ลบไม่สำเร็จ (ตรวจสิทธิ์บัญชีใน allowed_editors): ' + error.message);
+      return alert('ลบไม่สำเร็จ: ' + error.message);
     }
 
     if (!deletedRows || deletedRows.length === 0) {
@@ -868,6 +1001,7 @@ if (btnDelete) {
 
     const { error: logError } = await supabase.from('outlet_logs').insert({
       outlet_id: null,
+      agent,
       status: 'deleted',
       products,
       notes: notes ? `ลบหมุด (${name}): ${notes}` : `ลบหมุด (${name})`,
@@ -919,7 +1053,8 @@ async function loadAllOutlets() {
     seenIds.add(id);
 
     const storeType = normalizeStoreType(outlet);
-    const normalized = { ...outlet, id, store_type: storeType, lat: coords.lat, lng: coords.lng };
+    const agent = normalizeAgent(outlet);
+    const normalized = { ...outlet, id, store_type: storeType, agent, lat: coords.lat, lng: coords.lng };
     const icon = makeIcon(normalized.status);
 
     if (markers.has(id)) {
@@ -943,6 +1078,7 @@ async function loadAllOutlets() {
   });
   staleIds.forEach((id) => removeMarker(id));
 
+  syncAgentOptions();
   applyFiltersToCluster();
   updateLegendCounts();
 
@@ -1013,6 +1149,7 @@ supabase
   })
   .subscribe();
 
+syncAgentOptions();
 syncFilterUi();
 bindLegendFilters();
 loadAllOutlets();
