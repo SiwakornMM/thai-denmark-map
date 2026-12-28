@@ -43,10 +43,174 @@ const PRESET_AGENTS = [
   'พื้นที่ว่าง สกก.',
 ];
 
-const THAILAND_BOUNDS = L.latLngBounds(
-  [5.5, 97.3],
-  [20.6, 105.8]
-);
+const PROVINCE_AGENT_MAP = {
+  เชียงราย: 'หจก. ต่อยอดทรัพย์',
+  น่าน: 'หจก. พรทิพย์ จันแก้ว',
+
+  ลำพูน: 'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+  ลำปาง: 'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+  แพร่: 'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+  อุตรดิตถ์: 'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+  สุโขทัย: 'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+  ตาก: 'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+  กำแพงเพชร: 'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+  พิษณุโลก: 'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+  พิจิตร: 'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+  เพชรบูรณ์: 'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+  นครสวรรค์: 'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+  อุทัยธานี: 'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+  สิงห์บุรี: 'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+
+  เลย: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  หนองคาย: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  บึงกาฬ: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  หนองบัวลำภู: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  อุดรธานี: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  สกลนคร: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  นครพนม: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  ขอนแก่น: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  กาฬสินธุ์: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  มหาสารคาม: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  ร้อยเอ็ด: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  มุกดาหาร: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  ยโสธร: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  อำนาจเจริญ: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  กาญจนบุรี: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  ราชบุรี: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  นครปฐม: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  สมุทรสาคร: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  สมุทรสงคราม: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  เพชรบุรี: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  ประจวบคีรีขันธ์: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  ปราจีนบุรี: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  สระแก้ว: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  ชลบุรี: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  ระยอง: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  จันทบุรี: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  ตราด: 'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+
+  ชัยภูมิ: 'บ. พี.เอ็น. (1994) จำกัด',
+  นครราชสีมา: 'บ. พี.เอ็น. (1994) จำกัด',
+  บุรีรัมย์: 'บ. พี.เอ็น. (1994) จำกัด',
+  สุรินทร์: 'บ. พี.เอ็น. (1994) จำกัด',
+  ศรีสะเกษ: 'บ. พี.เอ็น. (1994) จำกัด',
+  อุบลราชธานี: 'บ. พี.เอ็น. (1994) จำกัด',
+
+  ลพบุรี: 'หจก. เจ เอ็ม เค กรุ๊ป',
+  สระบุรี: 'หจก. เจ เอ็ม เค กรุ๊ป',
+  อยุธยา: 'หจก. เจ เอ็ม เค กรุ๊ป',
+  นครนายก: 'หจก. เจ เอ็ม เค กรุ๊ป',
+  ปทุมธานี: 'หจก. เจ เอ็ม เค กรุ๊ป',
+  นนทบุรี: 'หจก. เจ เอ็ม เค กรุ๊ป',
+  กรุงเทพ: 'หจก. เจ เอ็ม เค กรุ๊ป',
+  สมุทรปราการ: 'หจก. เจ เอ็ม เค กรุ๊ป',
+  ฉะเชิงเทรา: 'หจก. เจ เอ็ม เค กรุ๊ป',
+
+  ชุมพร: 'หจก. ธีกุล เอ็นเตอร์ไพรส์',
+  ระนอง: 'หจก. ธีกุล เอ็นเตอร์ไพรส์',
+
+  สุราษฎร์ธานี: 'บริษัท ยกดาวร จำกัด',
+  พังงา: 'บริษัท ยกดาวร จำกัด',
+  กระบี่: 'บริษัท ยกดาวร จำกัด',
+  นครศรีธรรมราช: 'บริษัท ยกดาวร จำกัด',
+  ตรัง: 'บริษัท ยกดาวร จำกัด',
+  พัทลุง: 'บริษัท ยกดาวร จำกัด',
+  สงขลา: 'บริษัท ยกดาวร จำกัด',
+  สตูล: 'บริษัท ยกดาวร จำกัด',
+  ปัตตานี: 'บริษัท ยกดาวร จำกัด',
+  ยะลา: 'บริษัท ยกดาวร จำกัด',
+  นราธิวาส: 'บริษัท ยกดาวร จำกัด',
+
+  แม่ฮ่องสอน: 'พื้นที่ว่าง สก.บน.',
+  เชียงใหม่: 'พื้นที่ว่าง สก.บน.',
+  พะเยา: 'พื้นที่ว่าง สก.บน.',
+
+  สุพรรณบุรี: 'พื้นที่ว่าง สกก.',
+  ชัยนาท: 'พื้นที่ว่าง สกก.',
+  อ่างทอง: 'พื้นที่ว่าง สกก.',
+};
+
+const PROVINCE_CENTROIDS = [
+  ['เชียงราย', 19.91, 99.83],
+  ['แม่ฮ่องสอน', 19.30, 97.97],
+  ['เชียงใหม่', 18.79, 98.98],
+  ['พะเยา', 19.17, 99.90],
+  ['น่าน', 18.78, 100.77],
+  ['ลำพูน', 18.58, 99.01],
+  ['ลำปาง', 18.29, 99.49],
+  ['แพร่', 18.14, 100.14],
+  ['อุตรดิตถ์', 17.62, 100.10],
+  ['สุโขทัย', 17.01, 99.82],
+  ['ตาก', 16.88, 99.13],
+  ['กำแพงเพชร', 16.48, 99.52],
+  ['พิษณุโลก', 16.82, 100.26],
+  ['พิจิตร', 16.44, 100.35],
+  ['เพชรบูรณ์', 16.42, 101.16],
+  ['นครสวรรค์', 15.70, 100.14],
+  ['อุทัยธานี', 15.38, 100.03],
+  ['ชัยนาท', 15.19, 100.13],
+  ['สิงห์บุรี', 14.89, 100.40],
+  ['อ่างทอง', 14.59, 100.45],
+  ['สุพรรณบุรี', 14.47, 100.11],
+  ['ลพบุรี', 14.80, 100.65],
+  ['สระบุรี', 14.53, 100.91],
+  ['อยุธยา', 14.35, 100.58],
+  ['นครนายก', 14.21, 101.21],
+  ['ปทุมธานี', 14.02, 100.53],
+  ['นนทบุรี', 13.86, 100.51],
+  ['กรุงเทพ', 13.76, 100.50],
+  ['สมุทรปราการ', 13.60, 100.60],
+  ['ฉะเชิงเทรา', 13.69, 101.07],
+  ['ปราจีนบุรี', 14.06, 101.37],
+  ['สระแก้ว', 13.82, 102.06],
+  ['ชลบุรี', 13.36, 100.98],
+  ['ระยอง', 12.68, 101.28],
+  ['จันทบุรี', 12.61, 102.10],
+  ['ตราด', 12.24, 102.52],
+  ['กาญจนบุรี', 14.00, 99.53],
+  ['ราชบุรี', 13.53, 99.82],
+  ['นครปฐม', 13.82, 100.06],
+  ['สมุทรสาคร', 13.55, 100.27],
+  ['สมุทรสงคราม', 13.41, 100.00],
+  ['เพชรบุรี', 13.11, 99.94],
+  ['ประจวบคีรีขันธ์', 11.80, 99.80],
+  ['นครราชสีมา', 14.98, 102.10],
+  ['ชัยภูมิ', 15.81, 102.03],
+  ['บุรีรัมย์', 15.00, 103.10],
+  ['สุรินทร์', 14.88, 103.49],
+  ['ศรีสะเกษ', 15.12, 104.33],
+  ['อุบลราชธานี', 15.23, 104.85],
+  ['ยโสธร', 15.79, 104.15],
+  ['อำนาจเจริญ', 15.86, 104.63],
+  ['มุกดาหาร', 16.54, 104.72],
+  ['ร้อยเอ็ด', 16.05, 103.65],
+  ['กาฬสินธุ์', 16.43, 103.51],
+  ['มหาสารคาม', 16.18, 103.30],
+  ['ขอนแก่น', 16.44, 102.84],
+  ['อุดรธานี', 17.42, 102.79],
+  ['หนองบัวลำภู', 17.20, 102.44],
+  ['หนองคาย', 17.88, 102.75],
+  ['บึงกาฬ', 18.36, 103.65],
+  ['สกลนคร', 17.15, 104.15],
+  ['นครพนม', 17.39, 104.77],
+  ['เลย', 17.49, 101.72],
+  ['ชุมพร', 10.49, 99.18],
+  ['ระนอง', 9.95, 98.63],
+  ['สุราษฎร์ธานี', 9.14, 99.33],
+  ['พังงา', 8.45, 98.53],
+  ['ภูเก็ต', 7.88, 98.39],
+  ['กระบี่', 8.09, 98.91],
+  ['นครศรีธรรมราช', 8.43, 99.96],
+  ['ตรัง', 7.56, 99.61],
+  ['พัทลุง', 7.62, 100.07],
+  ['สงขลา', 7.19, 100.60],
+  ['สตูล', 6.62, 100.07],
+  ['ปัตตานี', 6.87, 101.25],
+  ['ยะลา', 6.54, 101.28],
+  ['นราธิวาส', 6.43, 101.82],
+];
+
+const THAILAND_BOUNDS = L.latLngBounds([5.5, 97.3], [20.6, 105.8]);
 
 const map = L.map('map', {
   preferCanvas: true,
@@ -87,6 +251,7 @@ let isPanelCompact = false;
 let activeStatusFilter = 'all';
 let activeProductFilter = 'all';
 let activeStoreTypeFilter = 'all';
+let activeProvinceFilter = 'all';
 let activeAgentFilter = 'all';
 let searchQuery = '';
 
@@ -100,11 +265,16 @@ const btnDelete = document.getElementById('btn-delete');
 const btnUseGps = document.getElementById('btn-use-gps');
 const btnPanelToggle = document.getElementById('btn-panel-toggle');
 const btnViewToggle = document.getElementById('btn-view-toggle');
+const btnApplyProvinceAgent = document.getElementById('btn-apply-province-agent');
+const provinceAgentHint = document.getElementById('province-agent-hint');
 const userLabel = document.getElementById('user-label');
 
+const inpName = document.getElementById('inp-name');
+const inpNotes = document.getElementById('inp-notes');
 const inpLat = document.getElementById('inp-lat');
 const inpLng = document.getElementById('inp-lng');
 const selStoreType = document.getElementById('sel-store-type');
+const selProvince = document.getElementById('sel-province');
 const selAgent = document.getElementById('sel-agent');
 const inpAgentCustom = document.getElementById('inp-agent-custom');
 const agentSuggestions = document.getElementById('agent-suggestions');
@@ -112,11 +282,11 @@ const agentSuggestions = document.getElementById('agent-suggestions');
 const selFilterStatus = document.getElementById('sel-filter-status');
 const selFilterProduct = document.getElementById('sel-filter-product');
 const selFilterType = document.getElementById('sel-filter-type');
+const selFilterProvince = document.getElementById('sel-filter-province');
 const selFilterAgent = document.getElementById('sel-filter-agent');
 const inpSearch = document.getElementById('inp-search');
 const btnResetFilter = document.getElementById('btn-reset-filter');
 
-// แปลงช่องเลือกเอเย่นต์ในฟอร์มให้เป็นโหมดพิมพ์ชื่อเอเย่นต์เองล้วนๆ
 function setupManualAgentInput() {
   if (selAgent) {
     selAgent.style.display = 'none';
@@ -124,7 +294,7 @@ function setupManualAgentInput() {
   }
   if (inpAgentCustom) {
     inpAgentCustom.style.display = 'block';
-    inpAgentCustom.placeholder = 'พิมพ์ชื่อเอเย่นต์บริษัทที่ดูแล เช่น หจก. เจ เอ็ม เค กรุ๊ป...';
+    inpAgentCustom.placeholder = 'พิมพ์ชื่อเอเย่นต์บริษัทที่ดูแล (ปล่อยว่างได้สำหรับร้านรายใหญ่/ห้าง)...';
   }
 }
 setupManualAgentInput();
@@ -148,12 +318,8 @@ function panMapAbovePanel(latlng) {
   }
 }
 
-if (btnPanelToggle) {
-  btnPanelToggle.onclick = () => setPanelCompact(!isPanelCompact);
-}
-if (btnViewToggle) {
-  btnViewToggle.onclick = () => setPanelCompact(!isPanelCompact);
-}
+if (btnPanelToggle) btnPanelToggle.onclick = () => setPanelCompact(!isPanelCompact);
+if (btnViewToggle) btnViewToggle.onclick = () => setPanelCompact(!isPanelCompact);
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -187,6 +353,208 @@ function canonicalAgentKey(value) {
 function normalizeAgent(outlet) {
   return String(outlet?.agent ?? '').trim().replace(/\s+/g, ' ');
 }
+
+function parseEwkbPointHex(hex) {
+  const clean = hex.trim().replace(/^0x/i, '');
+  if (!/^[0-9a-fA-F]+$/.test(clean) || clean.length < 42) return null;
+
+  const bytes = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < bytes.length; i += 1) {
+    bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  const view = new DataView(bytes.buffer);
+  const littleEndian = bytes[0] === 1;
+  const typeWithFlags = view.getUint32(1, littleEndian);
+  const hasSrid = (typeWithFlags & 0x20000000) !== 0;
+  const geomType = typeWithFlags & 0x0fffffff;
+  if (geomType !== 1) return null;
+
+  const offset = hasSrid ? 9 : 5;
+  if (bytes.length < offset + 16) return null;
+
+  const lng = view.getFloat64(offset, littleEndian);
+  const lat = view.getFloat64(offset + 8, littleEndian);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
+
+function extractCoords(outlet) {
+  if (Number.isFinite(Number(outlet?.lat)) && Number.isFinite(Number(outlet?.lng))) {
+    return { lat: Number(outlet.lat), lng: Number(outlet.lng) };
+  }
+  if (Number.isFinite(Number(outlet?.latitude)) && Number.isFinite(Number(outlet?.longitude))) {
+    return { lat: Number(outlet.latitude), lng: Number(outlet.longitude) };
+  }
+
+  const geom = outlet?.geom;
+  if (geom && typeof geom === 'object' && Array.isArray(geom.coordinates)) {
+    const [lng, lat] = geom.coordinates;
+    if (Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
+      return { lat: Number(lat), lng: Number(lng) };
+    }
+  }
+  if (typeof geom === 'string') {
+    const match = geom.match(/POINT\s*\(\s*([-\d.]+)\s+([-\d.]+)\s*\)/i);
+    if (match) return { lng: Number(match[1]), lat: Number(match[2]) };
+    const ewkb = parseEwkbPointHex(geom);
+    if (ewkb) return ewkb;
+  }
+  return null;
+}
+
+function detectStoreTypeFromText(outlet) {
+  const text = `${outlet?.name || ''} ${outlet?.notes || ''}`.toLowerCase();
+
+  if (
+    /7-?eleven|เซเว่น|lawson|familymart|convenience|มินิมาร์ท|mini\s*mart|lotus.?s?\s*go|โก\s*เฟรช|go\s*fresh|โลตัส\s*โก|cj|มินิ\s*บิ๊ก\s*ซี|mini\s*big\s*c|3c\s*happy|cp\s*mini|ซีพี\s*มินิ|\bcp\b|ซีพี\s*เฟรช|cp\s*fresh/i.test(
+      text
+    )
+  ) {
+    return 'minimark';
+  }
+
+  if (
+    /ห้าง|โลตัส|lotus|บิ๊ก\s*ซี|big\s*c|แม็คโคร|makro|เซ็นทรัล|โรบินสัน|ซุปเปอร์|supermarket|เฟรซ\s*มาร์เก็ต/i.test(
+      text
+    )
+  ) {
+    return 'mall';
+  }
+
+  if (/โชห่วย|grocery|kiosk|ร้านค้า|ขายของชำ/i.test(text)) return 'grocery';
+  return null;
+}
+
+function normalizeStoreType(outlet) {
+  const raw = String(outlet?.store_type ?? outlet?.type ?? outlet?.category ?? '')
+    .trim()
+    .toLowerCase();
+
+  if (raw === 'convenience') return 'minimark';
+  if (Object.prototype.hasOwnProperty.call(STORE_TYPE_LABEL, raw)) return raw;
+  return detectStoreTypeFromText(outlet) || 'grocery';
+}
+
+function isModernTradeOrChain(outlet) {
+  const storeType = normalizeStoreType(outlet);
+  if (storeType === 'mall') return true;
+
+  const text = `${outlet?.name || ''} ${outlet?.notes || ''}`.toLowerCase();
+  return /7-?eleven|เซเว่น|lawson|familymart|lotus|โลตัส|big\s*c|บิ๊ก\s*ซี|makro|แม็คโคร|tops|ท็อปส์|เซ็นทรัล|โรบินสัน|cj|มินิ\s*บิ๊ก\s*ซี|mini\s*big\s*c|โก\s*เฟรช|go\s*fresh|ห้าง|ซุปเปอร์|supermarket|hypermarket/i.test(
+    text
+  );
+}
+
+function detectProvince(outlet) {
+  if (outlet?.province && PROVINCE_AGENT_MAP[outlet.province]) return outlet.province;
+
+  const text = `${outlet?.name || ''} ${outlet?.notes || ''}`;
+  if (text.includes('พระนครศรีอยุธยา')) return 'อยุธยา';
+  if (text.includes('กรุงเทพมหานคร') || text.includes('กทม')) return 'กรุงเทพ';
+  for (const prov of Object.keys(PROVINCE_AGENT_MAP)) {
+    if (text.includes(prov)) return prov;
+  }
+
+  const coords = extractCoords(outlet);
+  if (!coords) return '';
+
+  let bestProv = '';
+  let bestDist = Infinity;
+  for (const [prov, lat, lng] of PROVINCE_CENTROIDS) {
+    const d = (coords.lat - lat) ** 2 + (coords.lng - lng) ** 2;
+    if (d < bestDist) {
+      bestDist = d;
+      bestProv = prov;
+    }
+  }
+  return bestProv;
+}
+
+function getEffectiveAgent(outlet) {
+  const explicit = normalizeAgent(outlet);
+  if (explicit) return { label: explicit, isFallback: false, isModernTrade: false };
+
+  // ร้านรายใหญ่/ห้าง/เชน มีช่องทางเอเย่นต์แยกต่างหาก ไม่ใช้เอเย่นต์รายจังหวัด TT
+  if (isModernTradeOrChain(outlet)) {
+    return { label: '', isFallback: false, isModernTrade: true };
+  }
+
+  const prov = detectProvince(outlet);
+  const mapped = prov ? PROVINCE_AGENT_MAP[prov] || '' : '';
+  return { label: mapped, isFallback: Boolean(mapped), isModernTrade: false };
+}
+
+function getDraftOutletForCheck() {
+  const coords = readCoordsFromInputs();
+  return {
+    name: inpName?.value || '',
+    notes: inpNotes?.value || '',
+    store_type: selStoreType?.value || 'grocery',
+    province: selProvince?.value || '',
+    lat: coords && !coords.invalid ? coords.lat : draftCoords?.lat,
+    lng: coords && !coords.invalid ? coords.lng : draftCoords?.lng,
+  };
+}
+
+function populateProvinceSelects() {
+  const provinces = Object.keys(PROVINCE_AGENT_MAP).sort((a, b) => a.localeCompare(b, 'th'));
+  if (selProvince) {
+    selProvince.innerHTML =
+      `<option value="">— เลือกหรือตรวจจับจังหวัด —</option>` +
+      provinces.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+  }
+  if (selFilterProvince) {
+    const cur = activeProvinceFilter;
+    selFilterProvince.innerHTML =
+      `<option value="all">ทุกจังหวัด</option>` +
+      provinces.map((p) => `<option value="${escapeHtml(p)}">📍 ${escapeHtml(p)}</option>`).join('');
+    selFilterProvince.value = provinces.includes(cur) ? cur : 'all';
+  }
+}
+
+function updateProvinceHint() {
+  if (!provinceAgentHint || !selProvince) return;
+  const prov = selProvince.value;
+  const isMT = isModernTradeOrChain(getDraftOutletForCheck());
+
+  if (isMT) {
+    if (btnApplyProvinceAgent) btnApplyProvinceAgent.disabled = true;
+    provinceAgentHint.textContent =
+      'ร้านรายใหญ่ / โมเดิร์นเทรด (ไม่ผูกเอเย่นต์รายจังหวัด TT — ปล่อยว่างได้)';
+    return;
+  }
+
+  if (btnApplyProvinceAgent) btnApplyProvinceAgent.disabled = !prov;
+  const mappedAgent = prov ? PROVINCE_AGENT_MAP[prov] : '';
+  provinceAgentHint.textContent = mappedAgent
+    ? `เอเย่นต์ประจำพื้นที่ (${prov}): ${mappedAgent}`
+    : 'ไม่พบข้อมูลเอเย่นต์ประจำจังหวัดนี้';
+}
+
+if (selProvince) selProvince.addEventListener('change', updateProvinceHint);
+if (selStoreType) selStoreType.addEventListener('change', updateProvinceHint);
+if (inpName) inpName.addEventListener('input', updateProvinceHint);
+if (inpNotes) inpNotes.addEventListener('input', updateProvinceHint);
+
+if (btnApplyProvinceAgent) {
+  btnApplyProvinceAgent.addEventListener('click', () => {
+    if (isModernTradeOrChain(getDraftOutletForCheck())) {
+      return alert('ร้านรายใหญ่/โมเดิร์นเทรดไม่ผูกเอเย่นต์รายจังหวัด TT');
+    }
+    const prov = selProvince?.value || '';
+    const mappedAgent = PROVINCE_AGENT_MAP[prov];
+    if (!mappedAgent) return alert('กรุณาเลือกจังหวัดที่มีข้อมูลเอเย่นต์ก่อน');
+    setAgentFormValue(mappedAgent);
+    updateProvinceHint();
+  });
+}
+if (selFilterProvince) {
+  selFilterProvince.addEventListener('change', () => {
+    activeProvinceFilter = selFilterProvince.value || 'all';
+    applyFiltersToCluster();
+  });
+}
+populateProvinceSelects();
 
 function findExistingAgentLabel(rawInput) {
   const clean = String(rawInput ?? '').trim().replace(/\s+/g, ' ');
@@ -225,47 +593,6 @@ function normalizeProducts(products) {
     }
   }
   return [];
-}
-
-function detectStoreTypeFromText(outlet) {
-  const text = `${outlet?.name || ''} ${outlet?.notes || ''}`.toLowerCase();
-
-  if (
-    /7-?eleven|เซเว่น|lawson|familymart|convenience|มินิมาร์ท|mini\s*mart|lotus.?s?\s*go|โก\s*เฟรช|go\s*fresh|โลตัส\s*โก|cj|มินิ\s*บิ๊ก\s*ซี|mini\s*big\s*c|3c\s*happy|cp\s*mini|ซีพี\s*มินิ|\bcp\b|ซีพี\s*เฟรช|cp\s*fresh/i.test(
-      text
-    )
-  ) {
-    return 'minimark';
-  }
-
-  if (
-    /ห้าง|โลตัส|lotus|บิ๊ก\s*ซี|big\s*c|แม็คโคร|makro|เซ็นทรัล|โรบินสัน|ซุปเปอร์|supermarket|เฟรซ\s*มาร์เก็ต/i.test(
-      text
-    )
-  ) {
-    return 'mall';
-  }
-
-  if (/โชห่วย|grocery|kiosk|ร้านค้า|ขายของชำ/i.test(text)) {
-    return 'grocery';
-  }
-
-  return null;
-}
-
-function normalizeStoreType(outlet) {
-  const raw = String(
-    outlet?.store_type ?? outlet?.type ?? outlet?.category ?? ''
-  )
-    .trim()
-    .toLowerCase();
-
-  if (raw === 'convenience') return 'minimark';
-  if (Object.prototype.hasOwnProperty.call(STORE_TYPE_LABEL, raw)) {
-    return raw;
-  }
-
-  return detectStoreTypeFromText(outlet) || 'grocery';
 }
 
 function syncAgentOptions() {
@@ -348,10 +675,19 @@ function buildTooltipHtml(outlet) {
   const typeLabel = escapeHtml(
     STORE_TYPE_LABEL[normalizeStoreType(outlet)] || STORE_TYPE_LABEL.grocery
   );
-  const agent = normalizeAgent(outlet);
-  const agentBadgeHtml = agent
-    ? `<span class="tt-badge tt-badge--agent">👤 ${escapeHtml(agent)}</span>`
+  const province = detectProvince(outlet);
+  const provinceBadgeHtml = province
+    ? `<span class="tt-badge tt-badge--province">📍 ${escapeHtml(province)}</span>`
     : '';
+
+  const effectiveAgent = getEffectiveAgent(outlet);
+  let agentBadgeHtml = '';
+  if (effectiveAgent.label) {
+    agentBadgeHtml = `<span class="tt-badge tt-badge--agent">👤 ${escapeHtml(effectiveAgent.label)}${effectiveAgent.isFallback ? ' (ตามพื้นที่)' : ''}</span>`;
+  } else if (effectiveAgent.isModernTrade) {
+    agentBadgeHtml = `<span class="tt-badge tt-badge--mt">🏬 รายใหญ่ / ไม่ผูกเอเย่นต์ TT</span>`;
+  }
+
   const prods = normalizeProducts(outlet?.products);
   const prodHtml =
     prods.length > 0
@@ -371,6 +707,7 @@ function buildTooltipHtml(outlet) {
       <div class="tt-meta">
         <span class="tt-badge">${typeLabel}</span>
         <span class="tt-badge tt-badge--status">${statusLabel}</span>
+        ${provinceBadgeHtml}
         ${agentBadgeHtml}
       </div>
       <div class="tt-prods">${prodHtml}</div>
@@ -435,6 +772,7 @@ function syncCoordsFromInputs({ panMap = false } = {}) {
   if (panMap && THAILAND_BOUNDS.contains([draftCoords.lat, draftCoords.lng])) {
     map.panTo([draftCoords.lat, draftCoords.lng]);
   }
+  updateProvinceHint();
 }
 
 function handleMarkerDragStart() {
@@ -468,6 +806,7 @@ function handleMarkerDragEnd(e) {
     gmaps.href = `https://www.google.com/maps/dir/?api=1&destination=${draftCoords.lat},${draftCoords.lng}`;
     gmaps.style.display = 'inline-flex';
   }
+  updateProvinceHint();
 }
 
 function enableDraggingForEditing() {
@@ -509,9 +848,7 @@ if (btnUseGps) {
 
         draftCoords = { lat, lng };
         setCoordInputs(draftCoords);
-        if (draggableMarker) {
-          draggableMarker.setLatLng([lat, lng]);
-        }
+        if (draggableMarker) draggableMarker.setLatLng([lat, lng]);
         map.panTo([lat, lng]);
 
         const gmaps = document.getElementById('btn-gmaps');
@@ -519,6 +856,7 @@ if (btnUseGps) {
           gmaps.href = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
           gmaps.style.display = 'inline-flex';
         }
+        updateProvinceHint();
       },
       (err) => {
         btnUseGps.disabled = false;
@@ -549,6 +887,10 @@ function matchesFilter(outlet) {
     if (storeType !== activeStoreTypeFilter) return false;
   }
 
+  if (activeProvinceFilter !== 'all') {
+    if (detectProvince(outlet) !== activeProvinceFilter) return false;
+  }
+
   if (activeAgentFilter !== 'all') {
     const agent = normalizeAgent(outlet);
     if (activeAgentFilter === 'none') {
@@ -561,6 +903,7 @@ function matchesFilter(outlet) {
   if (searchQuery) {
     const q = searchQuery.toLowerCase();
     const qCompact = canonicalAgentKey(q);
+    const prov = detectProvince(outlet).toLowerCase();
 
     const name = (outlet.name || '').toLowerCase();
     const nameCompact = canonicalAgentKey(outlet.name || '');
@@ -569,11 +912,12 @@ function matchesFilter(outlet) {
     const notesCompact = canonicalAgentKey(outlet.notes || '');
 
     const typeLabel = (STORE_TYPE_LABEL[normalizeStoreType(outlet)] || '').toLowerCase();
-    const agentCompact = canonicalAgentKey(normalizeAgent(outlet));
+    const agentCompact = canonicalAgentKey(getEffectiveAgent(outlet).label);
 
     if (
       !name.includes(q) &&
       !nameCompact.includes(qCompact) &&
+      !prov.includes(q) &&
       !notes.includes(q) &&
       !notesCompact.includes(qCompact) &&
       !typeLabel.includes(q) &&
@@ -591,11 +935,8 @@ function applyFiltersToCluster() {
   const hidden = [];
 
   markers.forEach((m) => {
-    if (matchesFilter(m.data)) {
-      visible.push(m);
-    } else {
-      hidden.push(m);
-    }
+    if (matchesFilter(m.data)) visible.push(m);
+    else hidden.push(m);
   });
 
   if (hidden.length > 0) cluster.removeLayers(hidden);
@@ -604,21 +945,13 @@ function applyFiltersToCluster() {
 }
 
 function updateLegendCounts() {
-  const counts = {
-    available: 0,
-    out_of_stock: 0,
-    not_sold: 0,
-    unknown: 0,
-  };
+  const counts = { available: 0, out_of_stock: 0, not_sold: 0, unknown: 0 };
   let assignedAgentCount = 0;
 
   markers.forEach((m) => {
     const st = m?.data?.status;
-    if (Object.prototype.hasOwnProperty.call(counts, st)) {
-      counts[st] += 1;
-    } else {
-      counts.unknown += 1;
-    }
+    if (Object.prototype.hasOwnProperty.call(counts, st)) counts[st] += 1;
+    else counts.unknown += 1;
     if (normalizeAgent(m?.data)) assignedAgentCount += 1;
   });
 
@@ -639,6 +972,7 @@ function syncFilterUi() {
   if (selFilterStatus) selFilterStatus.value = activeStatusFilter;
   if (selFilterProduct) selFilterProduct.value = activeProductFilter;
   if (selFilterType) selFilterType.value = activeStoreTypeFilter;
+  if (selFilterProvince) selFilterProvince.value = activeProvinceFilter;
   if (selFilterAgent) selFilterAgent.value = activeAgentFilter;
   if (inpSearch && inpSearch.value !== searchQuery) inpSearch.value = searchQuery;
 
@@ -669,95 +1003,41 @@ if (selFilterStatus) {
     applyFiltersToCluster();
   });
 }
-
 if (selFilterProduct) {
   selFilterProduct.addEventListener('change', () => {
     activeProductFilter = selFilterProduct.value || 'all';
     applyFiltersToCluster();
   });
 }
-
 if (selFilterType) {
   selFilterType.addEventListener('change', () => {
     activeStoreTypeFilter = selFilterType.value || 'all';
     applyFiltersToCluster();
   });
 }
-
 if (selFilterAgent) {
   selFilterAgent.addEventListener('change', () => {
     activeAgentFilter = selFilterAgent.value || 'all';
     applyFiltersToCluster();
   });
 }
-
 if (inpSearch) {
   inpSearch.addEventListener('input', () => {
     searchQuery = inpSearch.value.trim();
     applyFiltersToCluster();
   });
 }
-
 if (btnResetFilter) {
   btnResetFilter.addEventListener('click', () => {
     activeStatusFilter = 'all';
     activeProductFilter = 'all';
     activeStoreTypeFilter = 'all';
+    activeProvinceFilter = 'all';
     activeAgentFilter = 'all';
     searchQuery = '';
     syncFilterUi();
     applyFiltersToCluster();
   });
-}
-
-function parseEwkbPointHex(hex) {
-  const clean = hex.trim().replace(/^0x/i, '');
-  if (!/^[0-9a-fA-F]+$/.test(clean) || clean.length < 42) return null;
-
-  const bytes = new Uint8Array(clean.length / 2);
-  for (let i = 0; i < bytes.length; i += 1) {
-    bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
-  }
-  const view = new DataView(bytes.buffer);
-  const littleEndian = bytes[0] === 1;
-  const typeWithFlags = view.getUint32(1, littleEndian);
-  const hasSrid = (typeWithFlags & 0x20000000) !== 0;
-  const geomType = typeWithFlags & 0x0fffffff;
-  if (geomType !== 1) return null;
-
-  const offset = hasSrid ? 9 : 5;
-  if (bytes.length < offset + 16) return null;
-
-  const lng = view.getFloat64(offset, littleEndian);
-  const lat = view.getFloat64(offset + 8, littleEndian);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  return { lat, lng };
-}
-
-function extractCoords(outlet) {
-  if (Number.isFinite(Number(outlet?.lat)) && Number.isFinite(Number(outlet?.lng))) {
-    return { lat: Number(outlet.lat), lng: Number(outlet.lng) };
-  }
-  if (Number.isFinite(Number(outlet?.latitude)) && Number.isFinite(Number(outlet?.longitude))) {
-    return { lat: Number(outlet.latitude), lng: Number(outlet.longitude) };
-  }
-
-  const geom = outlet?.geom;
-  if (geom && typeof geom === 'object' && Array.isArray(geom.coordinates)) {
-    const [lng, lat] = geom.coordinates;
-    if (Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))) {
-      return { lat: Number(lat), lng: Number(lng) };
-    }
-  }
-  if (typeof geom === 'string') {
-    const match = geom.match(/POINT\s*\(\s*([-\d.]+)\s+([-\d.]+)\s*\)/i);
-    if (match) {
-      return { lng: Number(match[1]), lat: Number(match[2]) };
-    }
-    const ewkb = parseEwkbPointHex(geom);
-    if (ewkb) return ewkb;
-  }
-  return null;
 }
 
 function makeIcon(status) {
@@ -818,11 +1098,8 @@ function upsertMarker(outlet, { updateLegend = true } = {}) {
     markers.set(id, marker);
   }
 
-  if (matchesFilter(normalized)) {
-    cluster.addLayer(marker);
-  } else {
-    cluster.removeLayer(marker);
-  }
+  if (matchesFilter(normalized)) cluster.addLayer(marker);
+  else cluster.removeLayer(marker);
 
   if (updateLegend) {
     updateLegendCounts();
@@ -842,11 +1119,25 @@ function renderViewCard(outlet, coords) {
   document.getElementById('view-updated').textContent =
     `${STORE_TYPE_LABEL[storeType] || STORE_TYPE_LABEL.grocery} • ${updatedText}`;
 
+  const viewProvEl = document.getElementById('view-province');
+  const prov = detectProvince(outlet);
+  if (viewProvEl) {
+    if (prov) {
+      viewProvEl.textContent = `📍 จังหวัด: ${prov}`;
+      viewProvEl.style.display = 'inline-flex';
+    } else {
+      viewProvEl.style.display = 'none';
+    }
+  }
+
   const viewAgentEl = document.getElementById('view-agent');
   if (viewAgentEl) {
-    const agent = normalizeAgent(outlet);
-    if (agent) {
-      viewAgentEl.textContent = `👤 ดูแลโดย: ${agent}`;
+    const effective = getEffectiveAgent(outlet);
+    if (effective.label) {
+      viewAgentEl.textContent = `👤 ดูแลโดย: ${effective.label}${effective.isFallback ? ' (ตามพื้นที่ปี 2570)' : ''}`;
+      viewAgentEl.style.display = 'inline-flex';
+    } else if (effective.isModernTrade) {
+      viewAgentEl.textContent = '🏬 ร้านรายใหญ่ / ไม่ผูกเอเย่นต์ TT';
       viewAgentEl.style.display = 'inline-flex';
     } else {
       viewAgentEl.style.display = 'none';
@@ -901,12 +1192,24 @@ function openPanel(outlet, coords = null) {
   renderViewCard(outlet, draftCoords);
 
   document.getElementById('panel-title').textContent = editingId ? 'อัปเดตสถานะร้าน' : 'เพิ่มร้านค้าใหม่';
-  document.getElementById('inp-name').value = outlet?.name || '';
+  inpName.value = outlet?.name || '';
   if (selStoreType) selStoreType.value = normalizeStoreType(outlet);
-  setAgentFormValue(normalizeAgent(outlet));
+
+  const checkObj = { ...(outlet || {}), lat: draftCoords?.lat, lng: draftCoords?.lng };
+  const detectedProv = detectProvince(checkObj);
+  if (selProvince) selProvince.value = detectedProv;
+
+  const existingAgent = normalizeAgent(outlet);
+  const shouldFallbackAgent = !existingAgent && !isModernTradeOrChain(checkObj);
+  setAgentFormValue(
+    existingAgent || (shouldFallbackAgent && detectedProv ? PROVINCE_AGENT_MAP[detectedProv] || '' : '')
+  );
+
   setCoordInputs(draftCoords);
   document.getElementById('sel-status').value = outlet?.status || 'unknown';
-  document.getElementById('inp-notes').value = outlet?.notes || '';
+  inpNotes.value = outlet?.notes || '';
+
+  updateProvinceHint();
 
   const selected = new Set(normalizeProducts(outlet?.products));
   document.querySelectorAll('.prod').forEach((cb) => {
@@ -948,11 +1251,8 @@ document.getElementById('btn-locate').onclick = () => {
 };
 
 map.on('locationfound', (e) => {
-  if (THAILAND_BOUNDS.contains(e.latlng)) {
-    map.setView(e.latlng, 16);
-  } else {
-    alert('ตำแหน่งปัจจุบันอยู่นอกขอบเขตประเทศไทย');
-  }
+  if (THAILAND_BOUNDS.contains(e.latlng)) map.setView(e.latlng, 16);
+  else alert('ตำแหน่งปัจจุบันอยู่นอกขอบเขตประเทศไทย');
 });
 
 btnAdd.onclick = () => {
@@ -971,9 +1271,8 @@ map.on('click', (e) => {
 });
 
 btnLogin.onclick = async () => {
-  if (currentUser) {
-    await supabase.auth.signOut();
-  } else {
+  if (currentUser) await supabase.auth.signOut();
+  else {
     await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin },
@@ -990,11 +1289,9 @@ async function saveNow() {
   }
 
   const coords = inputCoords || draftCoords || map.getCenter();
-  if (!THAILAND_BOUNDS.contains(coords)) {
-    return alert('ตำแหน่งอยู่นอกขอบเขตประเทศไทย');
-  }
+  if (!THAILAND_BOUNDS.contains(coords)) return alert('ตำแหน่งอยู่นอกขอบเขตประเทศไทย');
 
-  const name = document.getElementById('inp-name').value.trim();
+  const name = inpName.value.trim();
   if (!name) return alert('กรุณากรอกชื่อร้าน');
 
   const storeType = selStoreType?.value || 'grocery';
@@ -1004,12 +1301,10 @@ async function saveNow() {
     const useExisting = confirm(
       `พบชื่อเอเย่นต์ที่สะกดคล้ายกันอยู่แล้วคือ "${agent}"\nต้องการรวมเป็น "${agent}" เพื่อไม่ให้แยกกลุ่มไหม?\n(กดยกเลิกเพื่อใช้ "${rawAgentInput}" ตามที่พิมพ์)`
     );
-    if (!useExisting) {
-      agent = rawAgentInput;
-    }
+    if (!useExisting) agent = rawAgentInput;
   }
   const status = document.getElementById('sel-status').value || 'unknown';
-  const notes = document.getElementById('inp-notes').value.trim();
+  const notes = inpNotes.value.trim();
   const products = Array.from(document.querySelectorAll('.prod:checked')).map((el) => el.value);
 
   if (editingId) {
@@ -1112,10 +1407,10 @@ if (btnDelete) {
   btnDelete.onclick = async () => {
     if (!currentUser || !editingId) return alert('กรุณาล็อกอินก่อน');
     const targetId = editingId;
-    const name = document.getElementById('inp-name').value.trim() || 'ร้านนี้';
+    const name = inpName.value.trim() || 'ร้านนี้';
     const agent = getSelectedAgentValue();
     const products = Array.from(document.querySelectorAll('.prod:checked')).map((el) => el.value);
-    const notes = document.getElementById('inp-notes').value.trim();
+    const notes = inpNotes.value.trim();
     if (!confirm(`ยืนยันลบหมุด "${name}" ถาวรใช่หรือไม่?`)) return;
 
     const { data: deletedRows, error } = await supabase
@@ -1124,10 +1419,7 @@ if (btnDelete) {
       .eq('id', targetId)
       .select('id');
 
-    if (error) {
-      return alert('ลบไม่สำเร็จ: ' + error.message);
-    }
-
+    if (error) return alert('ลบไม่สำเร็จ: ' + error.message);
     if (!deletedRows || deletedRows.length === 0) {
       return alert('ไม่ได้ลบแถวใดในฐานข้อมูล (ตรวจ RLS Policy ของ DELETE บนตาราง outlets)');
     }
@@ -1140,9 +1432,7 @@ if (btnDelete) {
       notes: notes ? `ลบหมุด (${name}): ${notes}` : `ลบหมุด (${name})`,
       editor_email: currentUser.email,
     });
-    if (logError) {
-      console.error('บันทึกประวัติการลบไม่สำเร็จ:', logError);
-    }
+    if (logError) console.error('บันทึกประวัติการลบไม่สำเร็จ:', logError);
 
     removeMarker(targetId);
     closePanel();
@@ -1233,9 +1523,7 @@ function syncChromeMetrics() {
   if (filterBarEl) {
     root.style.setProperty('--filter-h', `${Math.ceil(filterBarEl.getBoundingClientRect().height)}px`);
   }
-  if (map && typeof map.invalidateSize === 'function') {
-    map.invalidateSize();
-  }
+  if (map && typeof map.invalidateSize === 'function') map.invalidateSize();
 }
 
 if (typeof ResizeObserver !== 'undefined') {
@@ -1276,9 +1564,7 @@ supabase
       if (deletedId != null) removeMarker(deletedId);
       return;
     }
-    if (payload.new) {
-      upsertMarker(payload.new);
-    }
+    if (payload.new) upsertMarker(payload.new);
   })
   .subscribe();
 
