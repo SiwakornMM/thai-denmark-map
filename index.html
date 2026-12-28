@@ -286,12 +286,6 @@
         background: #f8fafc;
         border: 1px solid #e2e8f0;
       }
-      .tt-badge--province {
-        background: #eff6ff;
-        color: #0038a8;
-        border: 1px solid #bfdbfe;
-        font-weight: 500;
-      }
       .tt-badge--agent {
         background: #fef2f2;
         color: #c8102e;
@@ -322,21 +316,8 @@
         font-size: 12px;
         font-weight: 600;
       }
-      .view-province-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 3px 10px;
-        border-radius: 999px;
-        background: #eff6ff;
-        color: var(--td-blue);
-        border: 1px solid #bfdbfe;
-        font-size: 12px;
-        font-weight: 500;
-      }
       #sel-agent,
-      #inp-agent-custom,
-      #sel-province {
+      #inp-agent-custom {
         width: 100%;
         font-family: inherit;
         font-size: 15px;
@@ -349,30 +330,13 @@
         transition: border-color 0.15s;
       }
       #sel-agent:focus,
-      #inp-agent-custom:focus,
-      #sel-province:focus {
+      #inp-agent-custom:focus {
         border-color: var(--td-blue);
         background: #fff;
       }
       #inp-agent-custom {
         margin-top: 6px;
         display: none;
-      }
-      #btn-apply-province-agent {
-        font-family: inherit;
-        font-size: 12px;
-        font-weight: 500;
-        padding: 4px 10px;
-        border-radius: 999px;
-        border: 1px solid #fecaca;
-        background: #fef2f2;
-        color: var(--td-red);
-        cursor: pointer;
-        white-space: nowrap;
-      }
-      #btn-apply-province-agent:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
       }
       .tt-prods {
         display: flex;
@@ -934,16 +898,12 @@
         <option value="mall">🏬 ห้าง / ซูเปอร์ฯ</option>
       </select>
 
-      <select id="sel-filter-province" aria-label="กรองตามจังหวัด">
-        <option value="all">ทุกจังหวัด</option>
-      </select>
-
       <select id="sel-filter-agent" aria-label="กรองตามเอเย่นต์">
         <option value="all">ทุกเอเย่นต์</option>
         <option value="none">⚪ ยังไม่ระบุเอเย่นต์</option>
       </select>
 
-      <input id="inp-search" type="search" placeholder="ค้นหาชื่อร้าน / จังหวัด / หมายเหตุ..." aria-label="ค้นหาร้าน" />
+      <input id="inp-search" type="search" placeholder="ค้นหาชื่อร้าน / หมายเหตุ..." aria-label="ค้นหาร้าน" />
       <button id="btn-reset-filter" type="button">ล้างตัวกรอง</button>
     </div>
 
@@ -989,7 +949,6 @@
         </div>
         <div id="view-updated" class="view-meta"></div>
         <div class="view-badges-row">
-          <div id="view-province" class="view-province-badge" style="display:none"></div>
           <div id="view-agent" class="view-agent-badge" style="display:none"></div>
         </div>
         <div id="view-products" class="view-chips"></div>
@@ -1033,17 +992,6 @@
             <option value="minimark">🏪 มินิมาร์ท / ร้านสะดวกซื้อ</option>
             <option value="mall">🏬 ห้าง / ซูเปอร์ฯ</option>
           </select>
-        </div>
-
-        <div class="field">
-          <div class="coord-header">
-            <label class="field-label" for="sel-province">จังหวัด (อ้างอิงพื้นที่ปี 2570)</label>
-            <button id="btn-apply-province-agent" type="button">✨ เติมเอเย่นต์ตามจังหวัด</button>
-          </div>
-          <select id="sel-province">
-            <option value="">— เลือกหรือตรวจจับจังหวัด —</option>
-          </select>
-          <small id="province-agent-hint" style="display:block;margin-top:4px;font-size:12px;color:#6b7280;"></small>
         </div>
 
         <div class="field">
