@@ -131,26 +131,6 @@ const PROVINCE_AGENT_MAP = {
   อ่างทอง: 'พื้นที่ว่าง สกก.',
 };
 
-// กรอบพิกัดแบบคร่าวๆ [minLat, maxLat, minLng, maxLng] เพื่อลดการสลับจังหวัดใกล้รอยต่อ
-const PROVINCE_BOXES = [
-  ['สระบุรี', 14.25, 14.95, 100.65, 101.45],
-  ['ลพบุรี', 14.65, 15.65, 100.40, 101.45],
-  ['อยุธยา', 14.05, 14.65, 100.20, 100.85],
-  ['นครนายก', 14.00, 14.55, 100.95, 101.55],
-  ['ปทุมธานี', 13.88, 14.28, 100.35, 100.95],
-  ['นนทบุรี', 13.75, 14.12, 100.25, 100.58],
-  ['กรุงเทพ', 13.48, 13.98, 100.32, 100.95],
-  ['สมุทรปราการ', 13.42, 13.75, 100.45, 100.98],
-  ['ฉะเชิงเทรา', 13.35, 13.98, 100.85, 101.85],
-  ['นครราชสีมา', 14.30, 15.85, 101.10, 103.05],
-  ['เชียงใหม่', 17.20, 20.15, 98.00, 99.65],
-  ['เชียงราย', 19.25, 20.46, 99.25, 100.60],
-  ['น่าน', 18.00, 19.65, 100.20, 101.36],
-  ['สุราษฎร์ธานี', 8.05, 9.95, 98.55, 100.25],
-  ['ชุมพร', 9.65, 11.05, 98.75, 99.65],
-  ['ระนอง', 9.25, 10.65, 98.25, 99.00],
-];
-
 const PROVINCE_CENTROIDS = [
   ['เชียงราย', 19.91, 99.83],
   ['แม่ฮ่องสอน', 19.30, 97.97],
@@ -236,7 +216,7 @@ const THAILAND_BOUNDS = L.latLngBounds([5.5, 97.3], [20.6, 105.8]);
 const map = L.map('map', {
   preferCanvas: true,
   maxBounds: THAILAND_BOUNDS,
-  maxBoundsViscosity: 1.0,
+  maxBoundsViscosity: 0.85,
   minZoom: 6,
   maxZoom: 19,
 }).setView([14.529, 100.91], 11);
@@ -355,11 +335,11 @@ function setPanelCompact(compact) {
 function panMapAbovePanel(latlng) {
   if (!latlng || !map) return;
   const targetPoint = map.latLngToContainerPoint(latlng);
-  const panelHeight = panel.offsetHeight || Math.round(window.innerHeight * 0.45);
-  const desiredY = Math.max(120, (window.innerHeight - panelHeight) * 0.45);
+  const panelHeight = panel.offsetHeight || Math.round(window.innerHeight * 0.42);
+  const desiredY = Math.max(110, (window.innerHeight - panelHeight) * 0.42);
   const offsetY = targetPoint.y - desiredY;
-  if (Math.abs(offsetY) > 24) {
-    map.panBy([0, offsetY], { animate: true, duration: 0.25 });
+  if (Math.abs(offsetY) > 36) {
+    map.panBy([0, offsetY], { animate: true, duration: 0.2 });
   }
 }
 
@@ -424,11 +404,10 @@ function parseEwkbPointHex(hex) {
 }
 
 function extractCoords(outlet) {
-  if (Number.isFinite(Number(outlet?.lat)) && Number.isFinite(Number(outlet?.lng))) {
-    return { lat: Number(outlet.lat), lng: Number(outlet.lng) };
-  }
-  if (Number.isFinite(Number(outlet?.latitude)) && Number.isFinite(Number(outlet?.longitude))) {
-    return { lat: Number(outlet.latitude), lng: Number(outlet.longitude) };
+  const latNum = Number(outlet?.lat ?? outlet?.latitude);
+  const lngNum = Number(outlet?.lng ?? outlet?.longitude);
+  if (Number.isFinite(latNum) && Number.isFinite(lngNum) && !(latNum === 0 && lngNum === 0)) {
+    return { lat: latNum, lng: lngNum };
   }
 
   const geom = outlet?.geom;
@@ -490,7 +469,20 @@ function isModernTradeOrChain(outlet) {
   );
 }
 
+function normalizeProvinceName(raw) {
+  const s = String(raw || '').trim().replace(/^จังหวัด\s*/, '');
+  if (!s) return '';
+  if (s.includes('พระนครศรีอยุธยา')) return 'อยุธยา';
+  if (s.includes('กรุงเทพ') || s.includes('กทม')) return 'กรุงเทพ';
+  return PROVINCE_AGENT_MAP[s] ? s : '';
+}
+
 function detectProvince(outlet) {
+  // 1. ยึดคอลัมน์ province จากฐานข้อมูลก่อนเสมอ
+  const fromDb = normalizeProvinceName(outlet?.province);
+  if (fromDb) return fromDb;
+
+  // 2. ตรวจชื่อจังหวัดในชื่อร้านหรือหมายเหตุ
   const text = `${outlet?.name || ''} ${outlet?.notes || ''}`;
   if (text.includes('พระนครศรีอยุธยา')) return 'อยุธยา';
   if (text.includes('กรุงเทพมหานคร') || text.includes('กทม')) return 'กรุงเทพ';
@@ -498,20 +490,9 @@ function detectProvince(outlet) {
     if (text.includes(prov)) return prov;
   }
 
+  // 3. Fallback จากจุดศูนย์กลางจังหวัดเฉพาะเมื่อมีพิกัดในกรอบประเทศไทย
   const coords = extractCoords(outlet);
-  if (!coords) return '';
-
-  // ตรวจกรอบพิกัดก่อนเพื่อลดการสลับจังหวัดใกล้รอยต่อ
-  for (const [prov, minLat, maxLat, minLng, maxLng] of PROVINCE_BOXES) {
-    if (
-      coords.lat >= minLat &&
-      coords.lat <= maxLat &&
-      coords.lng >= minLng &&
-      coords.lng <= maxLng
-    ) {
-      return prov;
-    }
-  }
+  if (!coords || !THAILAND_BOUNDS.contains([coords.lat, coords.lng])) return '';
 
   let bestProv = '';
   let bestDist = Infinity;
@@ -526,11 +507,9 @@ function detectProvince(outlet) {
 }
 
 function getEffectiveAgent(outlet) {
-  // ถ้ามีค่าเอเย่นต์ระบุไว้ใน DB ให้ยึดตามนั้นโดยตรง (ไม่ให้จังหวัดทับ)
   const explicit = normalizeAgent(outlet);
   if (explicit) return { label: explicit, isFallback: false, isModernTrade: false };
 
-  // ร้านรายใหญ่/ห้าง/เชน ไม่ผูกเอเย่นต์รายจังหวัด TT
   if (isModernTradeOrChain(outlet)) {
     return { label: '', isFallback: false, isModernTrade: true };
   }
