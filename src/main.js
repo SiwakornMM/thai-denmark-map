@@ -30,8 +30,6 @@ const STORE_TYPE_LABEL = {
   mall: '🏬 ห้าง / ซูเปอร์ฯ',
 };
 
-const DEFAULT_AGENTS = ['agent01', 'agent02', 'agent03', 'agent04', 'agent05'];
-
 const THAILAND_BOUNDS = L.latLngBounds(
   [5.5, 97.3],
   [20.6, 105.8]
@@ -100,6 +98,19 @@ const selFilterType = document.getElementById('sel-filter-type');
 const selFilterAgent = document.getElementById('sel-filter-agent');
 const inpSearch = document.getElementById('inp-search');
 const btnResetFilter = document.getElementById('btn-reset-filter');
+
+// แปลงช่องเลือกเอเย่นต์ในฟอร์มให้เป็นโหมดพิมพ์ชื่อเอเย่นต์เองล้วนๆ
+function setupManualAgentInput() {
+  if (selAgent) {
+    selAgent.style.display = 'none';
+    selAgent.value = '__custom__';
+  }
+  if (inpAgentCustom) {
+    inpAgentCustom.style.display = 'block';
+    inpAgentCustom.placeholder = 'พิมพ์ชื่อเอเย่นต์บริษัทที่ดูแล เช่น สายสระบุรี, บ.นมไทย...';
+  }
+}
+setupManualAgentInput();
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -178,7 +189,7 @@ function normalizeStoreType(outlet) {
 }
 
 function syncAgentOptions() {
-  const agentSet = new Set(DEFAULT_AGENTS);
+  const agentSet = new Set();
   markers.forEach((m) => {
     const a = normalizeAgent(m.data);
     if (a) agentSet.add(a);
@@ -195,60 +206,16 @@ function syncAgentOptions() {
       current === 'all' || current === 'none' || agentSet.has(current) ? current : 'all';
     activeAgentFilter = selFilterAgent.value;
   }
-
-  if (selAgent) {
-    const currentVal = selAgent.value;
-    selAgent.innerHTML =
-      `<option value="">— ยังไม่ระบุเอเย่นต์ —</option>` +
-      sorted.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('') +
-      `<option value="__custom__">+ พิมพ์ชื่อเอเย่นต์เอง...</option>`;
-    if (currentVal && (agentSet.has(currentVal) || currentVal === '__custom__')) {
-      selAgent.value = currentVal;
-    }
-  }
-}
-
-if (selAgent) {
-  selAgent.addEventListener('change', () => {
-    if (!inpAgentCustom) return;
-    const isCustom = selAgent.value === '__custom__';
-    inpAgentCustom.style.display = isCustom ? 'block' : 'none';
-    if (isCustom) inpAgentCustom.focus();
-  });
 }
 
 function getSelectedAgentValue() {
-  if (!selAgent) return '';
-  if (selAgent.value === '__custom__') {
-    return (inpAgentCustom?.value || '').trim();
-  }
-  return selAgent.value.trim();
+  return String(inpAgentCustom?.value ?? '').trim();
 }
 
 function setAgentFormValue(agentVal) {
-  if (!selAgent) return;
-  const val = String(agentVal || '').trim();
-  if (!val) {
-    selAgent.value = '';
-    if (inpAgentCustom) {
-      inpAgentCustom.value = '';
-      inpAgentCustom.style.display = 'none';
-    }
-    return;
-  }
-  const hasOption = Array.from(selAgent.options).some((opt) => opt.value === val);
-  if (hasOption) {
-    selAgent.value = val;
-    if (inpAgentCustom) {
-      inpAgentCustom.value = '';
-      inpAgentCustom.style.display = 'none';
-    }
-  } else {
-    selAgent.value = '__custom__';
-    if (inpAgentCustom) {
-      inpAgentCustom.value = val;
-      inpAgentCustom.style.display = 'block';
-    }
+  setupManualAgentInput();
+  if (inpAgentCustom) {
+    inpAgentCustom.value = String(agentVal || '').trim();
   }
 }
 
