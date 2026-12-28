@@ -241,17 +241,46 @@ const map = L.map('map', {
   maxZoom: 19,
 }).setView([14.529, 100.91], 11);
 
-const esriLayer = L.tileLayer(
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-  { maxZoom: 19, attribution: 'Tiles © Esri' }
-);
-const osmFallback = L.tileLayer(
+const longdoKey = (import.meta.env.VITE_LONGDO_KEY || '').trim();
+const longdoLayer = longdoKey
+  ? L.tileLayer(
+      `https://ms.longdo.com/mmmap/img.php?zoom={z}&x={x}&y={y}&mode=normal&key=${encodeURIComponent(longdoKey)}`,
+      { maxZoom: 19, attribution: '© Longdo Map' }
+    )
+  : null;
+
+const osmLayer = L.tileLayer(
   'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
   { maxZoom: 19, attribution: '© OpenStreetMap' }
 );
-esriLayer.addTo(map);
-esriLayer.on('tileerror', () => {
-  if (!map.hasLayer(osmFallback)) osmFallback.addTo(map);
+
+const esriFallback = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+  { maxZoom: 19, attribution: 'Tiles © Esri' }
+);
+
+const baseLayers = {};
+if (longdoLayer) baseLayers['Longdo (ไทย)'] = longdoLayer;
+baseLayers['OSM'] = osmLayer;
+baseLayers['Esri'] = esriFallback;
+
+let activeBaseLayer = (longdoLayer || osmLayer).addTo(map);
+L.control.layers(baseLayers, null, { position: 'topright' }).addTo(map);
+
+if (longdoLayer) {
+  longdoLayer.on('tileerror', () => {
+    if (activeBaseLayer === longdoLayer) {
+      map.removeLayer(longdoLayer);
+      activeBaseLayer = osmLayer.addTo(map);
+    }
+  });
+}
+
+osmLayer.on('tileerror', () => {
+  if (activeBaseLayer === osmLayer) {
+    map.removeLayer(osmLayer);
+    activeBaseLayer = esriFallback.addTo(map);
+  }
 });
 
 const cluster = L.markerClusterGroup({
