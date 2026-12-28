@@ -131,13 +131,13 @@ function canonicalAgentKey(value) {
   return String(value ?? '')
     .normalize('NFKC')
     .toLowerCase()
-    .replace(/\u200b/g, '')
-    .replace(/^(agent|เอเย่นต์|เอเจนต์|บ\.|บริษัท)\s*[-_:#.]*\s*/i, (m) => {
-      if (/^agent/i.test(m)) return 'agent ';
-      if (/^(เอเย่นต์|เอเจนต์)/i.test(m)) return 'agent ';
+    .replace(/[\u200b-\u200d\ufeff]/g, '')
+    .replace(/^(บริษัท|บจก\.?|หจก\.?|บ\.|ร้าน|agent|เอเย่นต์|เอเจนต์|เอเจน|ag)\s*[-_:#.]*\s*/gi, (m) => {
+      if (/^(agent|เอเย่นต์|เอเจนต์|เอเจน|ag)/i.test(m)) return 'agent';
       return '';
     })
-    .replace(/[\s\-_.]+/g, ' ')
+    .replace(/\s*(จำกัด|มหาชน|co\.?,?\s*ltd\.?|ltd\.?)\s*$/gi, '')
+    .replace(/[\s\-_.,/()]+/g, '')
     .replace(/(\d+)/g, (n) => String(Number(n)))
     .trim();
 }
@@ -499,16 +499,24 @@ function matchesFilter(outlet) {
 
   if (searchQuery) {
     const q = searchQuery.toLowerCase();
+    const qCompact = canonicalAgentKey(q);
+
     const name = (outlet.name || '').toLowerCase();
+    const nameCompact = canonicalAgentKey(outlet.name || '');
+
     const notes = (outlet.notes || '').toLowerCase();
+    const notesCompact = canonicalAgentKey(outlet.notes || '');
+
     const typeLabel = (STORE_TYPE_LABEL[normalizeStoreType(outlet)] || '').toLowerCase();
-    const qKey = canonicalAgentKey(q);
-    const agentKey = canonicalAgentKey(normalizeAgent(outlet));
+    const agentCompact = canonicalAgentKey(normalizeAgent(outlet));
+
     if (
       !name.includes(q) &&
+      !nameCompact.includes(qCompact) &&
       !notes.includes(q) &&
+      !notesCompact.includes(qCompact) &&
       !typeLabel.includes(q) &&
-      !agentKey.includes(qKey)
+      !agentCompact.includes(qCompact)
     ) {
       return false;
     }
