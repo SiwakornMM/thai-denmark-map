@@ -82,6 +82,7 @@ let draftCoords = null;
 let editingId = null;
 let activeOutlet = null;
 let draggableMarker = null;
+let isPanelCompact = false;
 
 let activeStatusFilter = 'all';
 let activeProductFilter = 'all';
@@ -97,6 +98,8 @@ const btnLogin = document.getElementById('btn-login');
 const btnSave = document.getElementById('btn-save');
 const btnDelete = document.getElementById('btn-delete');
 const btnUseGps = document.getElementById('btn-use-gps');
+const btnPanelToggle = document.getElementById('btn-panel-toggle');
+const btnViewToggle = document.getElementById('btn-view-toggle');
 const userLabel = document.getElementById('user-label');
 
 const inpLat = document.getElementById('inp-lat');
@@ -125,6 +128,32 @@ function setupManualAgentInput() {
   }
 }
 setupManualAgentInput();
+
+function setPanelCompact(compact) {
+  isPanelCompact = Boolean(compact);
+  panel.classList.toggle('is-compact', isPanelCompact);
+  const label = isPanelCompact ? 'ขยาย' : 'ย่อหน้าต่าง';
+  if (btnPanelToggle) btnPanelToggle.textContent = label;
+  if (btnViewToggle) btnViewToggle.textContent = isPanelCompact ? 'ขยาย' : 'ย่อ';
+}
+
+function panMapAbovePanel(latlng) {
+  if (!latlng || !map) return;
+  const targetPoint = map.latLngToContainerPoint(latlng);
+  const panelHeight = panel.offsetHeight || Math.round(window.innerHeight * 0.45);
+  const desiredY = Math.max(120, (window.innerHeight - panelHeight) * 0.45);
+  const offsetY = targetPoint.y - desiredY;
+  if (Math.abs(offsetY) > 24) {
+    map.panBy([0, offsetY], { animate: true, duration: 0.25 });
+  }
+}
+
+if (btnPanelToggle) {
+  btnPanelToggle.onclick = () => setPanelCompact(!isPanelCompact);
+}
+if (btnViewToggle) {
+  btnViewToggle.onclick = () => setPanelCompact(!isPanelCompact);
+}
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -240,7 +269,7 @@ function normalizeStoreType(outlet) {
 }
 
 function syncAgentOptions() {
-  const grouped = new Map(); // canonicalKey -> { label, count }
+  const grouped = new Map();
 
   PRESET_AGENTS.forEach((label) => {
     const key = canonicalAgentKey(label);
@@ -408,15 +437,23 @@ function syncCoordsFromInputs({ panMap = false } = {}) {
   }
 }
 
+function handleMarkerDragStart() {
+  document.body.classList.add('is-dragging-pin');
+  if (!isPanelCompact) setPanelCompact(true);
+}
+
 function stopDraggingActiveMarker() {
+  document.body.classList.remove('is-dragging-pin');
   if (!draggableMarker) return;
   if (draggableMarker.dragging) draggableMarker.dragging.disable();
+  draggableMarker.off('dragstart', handleMarkerDragStart);
   draggableMarker.off('dragend', handleMarkerDragEnd);
   draggableMarker.setOpacity(1);
   draggableMarker = null;
 }
 
 function handleMarkerDragEnd(e) {
+  document.body.classList.remove('is-dragging-pin');
   const pos = e.target.getLatLng();
   if (!THAILAND_BOUNDS.contains(pos)) {
     alert('กรุณาลากหมุดให้อยู่ภายในขอบเขตประเทศไทย');
@@ -443,6 +480,7 @@ function enableDraggingForEditing() {
 
   draggableMarker = m;
   if (draggableMarker.dragging) draggableMarker.dragging.enable();
+  draggableMarker.on('dragstart', handleMarkerDragStart);
   draggableMarker.on('dragend', handleMarkerDragEnd);
   draggableMarker.setOpacity(0.85);
 }
@@ -884,12 +922,18 @@ function openPanel(outlet, coords = null) {
   }
 
   syncPanelButtons();
+  setPanelCompact(false);
   enableDraggingForEditing();
   panel.style.display = 'block';
+
+  if (draftCoords && THAILAND_BOUNDS.contains([draftCoords.lat, draftCoords.lng])) {
+    requestAnimationFrame(() => panMapAbovePanel([draftCoords.lat, draftCoords.lng]));
+  }
 }
 
 function closePanel() {
   stopDraggingActiveMarker();
+  setPanelCompact(false);
   activeOutlet = null;
   editingId = null;
   panel.style.display = 'none';
