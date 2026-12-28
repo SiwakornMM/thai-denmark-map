@@ -91,6 +91,7 @@ const inpLng = document.getElementById('inp-lng');
 const selStoreType = document.getElementById('sel-store-type');
 const selAgent = document.getElementById('sel-agent');
 const inpAgentCustom = document.getElementById('inp-agent-custom');
+const agentSuggestions = document.getElementById('agent-suggestions');
 
 const selFilterStatus = document.getElementById('sel-filter-status');
 const selFilterProduct = document.getElementById('sel-filter-product');
@@ -126,8 +127,41 @@ function normalizeId(id) {
   return Number.isFinite(num) ? num : id;
 }
 
+function canonicalAgentKey(value) {
+  return String(value ?? '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\u200b/g, '')
+    .replace(/^(agent|เอเย่นต์|เอเจนต์|บ\.|บริษัท)\s*[-_:#.]*\s*/i, (m) => {
+      if (/^agent/i.test(m)) return 'agent ';
+      if (/^(เอเย่นต์|เอเจนต์)/i.test(m)) return 'agent ';
+      return '';
+    })
+    .replace(/[\s\-_.]+/g, ' ')
+    .replace(/(\d+)/g, (n) => String(Number(n)))
+    .trim();
+}
+
 function normalizeAgent(outlet) {
-  return String(outlet?.agent ?? '').trim();
+  return String(outlet?.agent ?? '').trim().replace(/\s+/g, ' ');
+}
+
+function findExistingAgentLabel(rawInput) {
+  const clean = String(rawInput ?? '').trim().replace(/\s+/g, ' ');
+  if (!clean) return '';
+  const targetKey = canonicalAgentKey(clean);
+
+  const freq = new Map();
+  markers.forEach((m) => {
+    const label = normalizeAgent(m.data);
+    if (!label) return;
+    if (canonicalAgentKey(label) === targetKey) {
+      freq.set(label, (freq.get(label) || 0) + 1);
+    }
+  });
+
+  if (freq.size === 0) return clean;
+  return Array.from(freq.entries()).sort((a, b) => b[1] - a[1])[0][0];
 }
 
 function normalizeProducts(products) {
@@ -189,27 +223,62 @@ function normalizeStoreType(outlet) {
 }
 
 function syncAgentOptions() {
-  const agentSet = new Set();
+  const grouped = new Map(); // canonicalKey -> { label, count }
+
   markers.forEach((m) => {
-    const a = normalizeAgent(m.data);
-    if (a) agentSet.add(a);
+    const label = normalizeAgent(m.data);
+    if (!label) return;
+    const key = canonicalAgentKey(label);
+    const prev = grouped.get(key);
+    if (!prev) {
+      grouped.set(key, { label, count: 1 });
+    } else {
+      prev.count += 1;
+      if (prev.count === 1 && label.length < prev.label.length) prev.label = label;
+    }
   });
-  const sorted = Array.from(agentSet).sort((a, b) => a.localeCompare(b, 'th'));
+
+  const sorted = Array.from(grouped.values()).sort((a, b) =>
+    a.label.localeCompare(b.label, 'th')
+  );
+
+  if (agentSuggestions) {
+    agentSuggestions.innerHTML = sorted
+      .map((item) => `<option value="${escapeHtml(item.label)}"></option>`)
+      .join('');
+  }
 
   if (selFilterAgent) {
     const current = activeAgentFilter;
+    const currentKey =
+      current === 'all' || current === 'none' ? current : canonicalAgentKey(current);
+
     selFilterAgent.innerHTML =
       `<option value="all">ทุกเอเย่นต์</option>` +
-      sorted.map((a) => `<option value="${escapeHtml(a)}">👤 ${escapeHtml(a)}</option>`).join('') +
+      sorted
+        .map(
+          (item) =>
+            `<option value="${escapeHtml(item.label)}">👤 ${escapeHtml(item.label)} (${item.count})</option>`
+        )
+        .join('') +
       `<option value="none">⚪ ยังไม่ระบุเอเย่นต์</option>`;
-    selFilterAgent.value =
-      current === 'all' || current === 'none' || agentSet.has(current) ? current : 'all';
+
+    const matched = sorted.find((item) => canonicalAgentKey(item.label) === currentKey);
+    if (current === 'all' || current === 'none') {
+      selFilterAgent.value = current;
+    } else if (matched) {
+      selFilterAgent.value = matched.label;
+    } else {
+      selFilterAgent.value = 'all';
+    }
     activeAgentFilter = selFilterAgent.value;
   }
 }
 
 function getSelectedAgentValue() {
-  return String(inpAgentCustom?.value ?? '').trim();
+  const raw = String(inpAgentCustom?.value ?? '').trim().replace(/\s+/g, ' ');
+  if (!raw) return '';
+  return findExistingAgentLabel(raw);
 }
 
 function setAgentFormValue(agentVal) {
@@ -403,7 +472,9 @@ if (btnUseGps) {
 function matchesFilter(outlet) {
   if (!outlet) return false;
 
-  if (activeStatusFilter !== 'all' && (outlet.status || 'unknown') !== activeStatusFilter) {
+  if (activeStatusFilter === 'assigned_agent') {
+    if (!normalizeAgent(outlet)) return false;
+  } else if (activeStatusFilter !== 'all' && (outlet.status || 'unknown') !== activeStatusFilter) {
     return false;
   }
 
@@ -421,7 +492,7 @@ function matchesFilter(outlet) {
     const agent = normalizeAgent(outlet);
     if (activeAgentFilter === 'none') {
       if (agent !== '') return false;
-    } else if (agent !== activeAgentFilter) {
+    } else if (canonicalAgentKey(agent) !== canonicalAgentKey(activeAgentFilter)) {
       return false;
     }
   }
@@ -431,8 +502,16 @@ function matchesFilter(outlet) {
     const name = (outlet.name || '').toLowerCase();
     const notes = (outlet.notes || '').toLowerCase();
     const typeLabel = (STORE_TYPE_LABEL[normalizeStoreType(outlet)] || '').toLowerCase();
-    const agent = normalizeAgent(outlet).toLowerCase();
-    if (!name.includes(q) && !notes.includes(q) && !typeLabel.includes(q) && !agent.includes(q)) return false;
+    const qKey = canonicalAgentKey(q);
+    const agentKey = canonicalAgentKey(normalizeAgent(outlet));
+    if (
+      !name.includes(q) &&
+      !notes.includes(q) &&
+      !typeLabel.includes(q) &&
+      !agentKey.includes(qKey)
+    ) {
+      return false;
+    }
   }
 
   return true;
@@ -462,6 +541,7 @@ function updateLegendCounts() {
     not_sold: 0,
     unknown: 0,
   };
+  let assignedAgentCount = 0;
 
   markers.forEach((m) => {
     const st = m?.data?.status;
@@ -470,6 +550,7 @@ function updateLegendCounts() {
     } else {
       counts.unknown += 1;
     }
+    if (normalizeAgent(m?.data)) assignedAgentCount += 1;
   });
 
   const setText = (id, val) => {
@@ -481,6 +562,7 @@ function updateLegendCounts() {
   setText('count-out_of_stock', counts.out_of_stock);
   setText('count-not_sold', counts.not_sold);
   setText('count-unknown', counts.unknown);
+  setText('count-assigned_agent', assignedAgentCount);
   setText('count-total', markers.size);
 }
 
@@ -841,7 +923,16 @@ async function saveNow() {
   if (!name) return alert('กรุณากรอกชื่อร้าน');
 
   const storeType = selStoreType?.value || 'grocery';
-  const agent = getSelectedAgentValue();
+  const rawAgentInput = String(inpAgentCustom?.value ?? '').trim().replace(/\s+/g, ' ');
+  let agent = getSelectedAgentValue();
+  if (rawAgentInput && agent && rawAgentInput !== agent) {
+    const useExisting = confirm(
+      `พบชื่อเอเย่นต์ที่สะกดคล้ายกันอยู่แล้วคือ "${agent}"\nต้องการรวมเป็น "${agent}" เพื่อไม่ให้แยกกลุ่มไหม?\n(กดยกเลิกเพื่อใช้ "${rawAgentInput}" ตามที่พิมพ์)`
+    );
+    if (!useExisting) {
+      agent = rawAgentInput;
+    }
+  }
   const status = document.getElementById('sel-status').value || 'unknown';
   const notes = document.getElementById('inp-notes').value.trim();
   const products = Array.from(document.querySelectorAll('.prod:checked')).map((el) => el.value);
