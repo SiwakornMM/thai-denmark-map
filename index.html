@@ -872,6 +872,10 @@
         <span class="legend-label"><span class="dot" style="background:#9ca3af"></span> ยังไม่สำรวจ</span>
         <strong id="count-unknown">0</strong>
       </div>
+      <div class="legend-item" data-status="assigned_agent">
+        <span class="legend-label"><span class="dot" style="background:#0038a8"></span> มี agent รับผิดชอบแล้ว</span>
+        <strong id="count-assigned_agent">0</strong>
+      </div>
       <div class="legend-total" data-status="all">
         <span>รวมหมุดทั้งหมด</span>
         <strong id="count-total">0</strong>
@@ -934,7 +938,8 @@
             <option value="">— ยังไม่ระบุเอเย่นต์ —</option>
             <option value="__custom__">+ พิมพ์ชื่อเอเย่นต์เอง...</option>
           </select>
-          <input id="inp-agent-custom" type="text" placeholder="พิมพ์ชื่อเอเย่นต์ เช่น agent06 หรือชื่อบริษัท" />
+          <input id="inp-agent-custom" type="text" list="agent-suggestions" placeholder="พิมพ์ชื่อเอเย่นต์บริษัทที่ดูแล เช่น สายสระบุรี, บ.นมไทย..." />
+          <datalist id="agent-suggestions"></datalist>
         </div>
 
         <div class="field">
