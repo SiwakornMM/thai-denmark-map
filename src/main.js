@@ -211,11 +211,15 @@ const PROVINCE_CENTROIDS = [
   ['นราธิวาส', 6.43, 101.82],
 ];
 
-const THAILAND_BOUNDS = L.latLngBounds([5.5, 97.3], [20.6, 105.8]);
+const THAILAND_BOUNDS = L.latLngBounds([5.0, 97.0], [21.2, 106.2]);
 
 function isInsideThailand(coords) {
-  if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) return false;
-  return THAILAND_BOUNDS.contains([coords.lat, coords.lng]);
+  if (!coords) return false;
+  const lat = Number(coords.lat);
+  const lng = Number(coords.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  if (lat === 0 && lng === 0) return false;
+  return lat >= 5.0 && lat <= 21.2 && lng >= 97.0 && lng <= 106.2;
 }
 
 const map = L.map('map', {
