@@ -30,6 +30,19 @@ const STORE_TYPE_LABEL = {
   mall: '🏬 ห้าง / ซูเปอร์ฯ',
 };
 
+const PRESET_AGENTS = [
+  'หจก. ต่อยอดทรัพย์',
+  'หจก. พรทิพย์ จันแก้ว',
+  'บ. ปุ๋ยสัมพันธ์มิตรค้า',
+  'บ. มารวย โกลบอล เทรดดิ้ง จำกัด',
+  'บ. พี.เอ็น. (1994) จำกัด',
+  'หจก. เจ เอ็ม เค กรุ๊ป',
+  'หจก. ธีกุล เอ็นเตอร์ไพรส์',
+  'บริษัท ยกดาวร จำกัด',
+  'พื้นที่ว่าง สก.บน.',
+  'พื้นที่ว่าง สกก.',
+];
+
 const THAILAND_BOUNDS = L.latLngBounds(
   [5.5, 97.3],
   [20.6, 105.8]
@@ -108,7 +121,7 @@ function setupManualAgentInput() {
   }
   if (inpAgentCustom) {
     inpAgentCustom.style.display = 'block';
-    inpAgentCustom.placeholder = 'พิมพ์ชื่อเอเย่นต์บริษัทที่ดูแล เช่น สายสระบุรี, บ.นมไทย...';
+    inpAgentCustom.placeholder = 'พิมพ์ชื่อเอเย่นต์บริษัทที่ดูแล เช่น หจก. เจ เอ็ม เค กรุ๊ป...';
   }
 }
 setupManualAgentInput();
@@ -160,8 +173,12 @@ function findExistingAgentLabel(rawInput) {
     }
   });
 
-  if (freq.size === 0) return clean;
-  return Array.from(freq.entries()).sort((a, b) => b[1] - a[1])[0][0];
+  if (freq.size > 0) {
+    return Array.from(freq.entries()).sort((a, b) => b[1] - a[1])[0][0];
+  }
+
+  const presetMatch = PRESET_AGENTS.find((label) => canonicalAgentKey(label) === targetKey);
+  return presetMatch || clean;
 }
 
 function normalizeProducts(products) {
@@ -225,6 +242,11 @@ function normalizeStoreType(outlet) {
 function syncAgentOptions() {
   const grouped = new Map(); // canonicalKey -> { label, count }
 
+  PRESET_AGENTS.forEach((label) => {
+    const key = canonicalAgentKey(label);
+    if (!grouped.has(key)) grouped.set(key, { label, count: 0 });
+  });
+
   markers.forEach((m) => {
     const label = normalizeAgent(m.data);
     if (!label) return;
@@ -238,12 +260,13 @@ function syncAgentOptions() {
     }
   });
 
-  const sorted = Array.from(grouped.values()).sort((a, b) =>
+  const sortedAll = Array.from(grouped.values()).sort((a, b) =>
     a.label.localeCompare(b.label, 'th')
   );
+  const sortedActive = sortedAll.filter((item) => item.count > 0);
 
   if (agentSuggestions) {
-    agentSuggestions.innerHTML = sorted
+    agentSuggestions.innerHTML = sortedAll
       .map((item) => `<option value="${escapeHtml(item.label)}"></option>`)
       .join('');
   }
@@ -255,7 +278,7 @@ function syncAgentOptions() {
 
     selFilterAgent.innerHTML =
       `<option value="all">ทุกเอเย่นต์</option>` +
-      sorted
+      sortedActive
         .map(
           (item) =>
             `<option value="${escapeHtml(item.label)}">👤 ${escapeHtml(item.label)} (${item.count})</option>`
@@ -263,7 +286,7 @@ function syncAgentOptions() {
         .join('') +
       `<option value="none">⚪ ยังไม่ระบุเอเย่นต์</option>`;
 
-    const matched = sorted.find((item) => canonicalAgentKey(item.label) === currentKey);
+    const matched = sortedActive.find((item) => canonicalAgentKey(item.label) === currentKey);
     if (current === 'all' || current === 'none') {
       selFilterAgent.value = current;
     } else if (matched) {
