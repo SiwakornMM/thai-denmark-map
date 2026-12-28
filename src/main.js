@@ -43,6 +43,7 @@ const PRESET_AGENTS = [
   'พื้นที่ว่าง สกก.',
 ];
 
+// ตารางจับคู่จังหวัด -> เอเย่นต์ (1 จังหวัดต่อ 1 ชื่อตามพื้นที่ปี 2570)
 const PROVINCE_AGENT_MAP = {
   เชียงราย: 'หจก. ต่อยอดทรัพย์',
   น่าน: 'หจก. พรทิพย์ จันแก้ว',
@@ -129,6 +130,26 @@ const PROVINCE_AGENT_MAP = {
   ชัยนาท: 'พื้นที่ว่าง สกก.',
   อ่างทอง: 'พื้นที่ว่าง สกก.',
 };
+
+// กรอบพิกัดแบบคร่าวๆ [minLat, maxLat, minLng, maxLng] เพื่อลดการสลับจังหวัดใกล้รอยต่อ
+const PROVINCE_BOXES = [
+  ['สระบุรี', 14.25, 14.95, 100.65, 101.45],
+  ['ลพบุรี', 14.65, 15.65, 100.40, 101.45],
+  ['อยุธยา', 14.05, 14.65, 100.20, 100.85],
+  ['นครนายก', 14.00, 14.55, 100.95, 101.55],
+  ['ปทุมธานี', 13.88, 14.28, 100.35, 100.95],
+  ['นนทบุรี', 13.75, 14.12, 100.25, 100.58],
+  ['กรุงเทพ', 13.48, 13.98, 100.32, 100.95],
+  ['สมุทรปราการ', 13.42, 13.75, 100.45, 100.98],
+  ['ฉะเชิงเทรา', 13.35, 13.98, 100.85, 101.85],
+  ['นครราชสีมา', 14.30, 15.85, 101.10, 103.05],
+  ['เชียงใหม่', 17.20, 20.15, 98.00, 99.65],
+  ['เชียงราย', 19.25, 20.46, 99.25, 100.60],
+  ['น่าน', 18.00, 19.65, 100.20, 101.36],
+  ['สุราษฎร์ธานี', 8.05, 9.95, 98.55, 100.25],
+  ['ชุมพร', 9.65, 11.05, 98.75, 99.65],
+  ['ระนอง', 9.25, 10.65, 98.25, 99.00],
+];
 
 const PROVINCE_CENTROIDS = [
   ['เชียงราย', 19.91, 99.83],
@@ -441,8 +462,6 @@ function isModernTradeOrChain(outlet) {
 }
 
 function detectProvince(outlet) {
-  if (outlet?.province && PROVINCE_AGENT_MAP[outlet.province]) return outlet.province;
-
   const text = `${outlet?.name || ''} ${outlet?.notes || ''}`;
   if (text.includes('พระนครศรีอยุธยา')) return 'อยุธยา';
   if (text.includes('กรุงเทพมหานคร') || text.includes('กทม')) return 'กรุงเทพ';
@@ -452,6 +471,18 @@ function detectProvince(outlet) {
 
   const coords = extractCoords(outlet);
   if (!coords) return '';
+
+  // ตรวจกรอบพิกัดก่อนเพื่อลดการสลับจังหวัดใกล้รอยต่อ
+  for (const [prov, minLat, maxLat, minLng, maxLng] of PROVINCE_BOXES) {
+    if (
+      coords.lat >= minLat &&
+      coords.lat <= maxLat &&
+      coords.lng >= minLng &&
+      coords.lng <= maxLng
+    ) {
+      return prov;
+    }
+  }
 
   let bestProv = '';
   let bestDist = Infinity;
@@ -466,10 +497,11 @@ function detectProvince(outlet) {
 }
 
 function getEffectiveAgent(outlet) {
+  // ถ้ามีค่าเอเย่นต์ระบุไว้ใน DB ให้ยึดตามนั้นโดยตรง (ไม่ให้จังหวัดทับ)
   const explicit = normalizeAgent(outlet);
   if (explicit) return { label: explicit, isFallback: false, isModernTrade: false };
 
-  // ร้านรายใหญ่/ห้าง/เชน มีช่องทางเอเย่นต์แยกต่างหาก ไม่ใช้เอเย่นต์รายจังหวัด TT
+  // ร้านรายใหญ่/ห้าง/เชน ไม่ผูกเอเย่นต์รายจังหวัด TT
   if (isModernTradeOrChain(outlet)) {
     return { label: '', isFallback: false, isModernTrade: true };
   }
