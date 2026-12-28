@@ -213,6 +213,11 @@ const PROVINCE_CENTROIDS = [
 
 const THAILAND_BOUNDS = L.latLngBounds([5.5, 97.3], [20.6, 105.8]);
 
+function isInsideThailand(coords) {
+  if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) return false;
+  return THAILAND_BOUNDS.contains([coords.lat, coords.lng]);
+}
+
 const map = L.map('map', {
   preferCanvas: true,
   maxBounds: THAILAND_BOUNDS,
@@ -478,11 +483,9 @@ function normalizeProvinceName(raw) {
 }
 
 function detectProvince(outlet) {
-  // 1. ยึดคอลัมน์ province จากฐานข้อมูลก่อนเสมอ
   const fromDb = normalizeProvinceName(outlet?.province);
   if (fromDb) return fromDb;
 
-  // 2. ตรวจชื่อจังหวัดในชื่อร้านหรือหมายเหตุ
   const text = `${outlet?.name || ''} ${outlet?.notes || ''}`;
   if (text.includes('พระนครศรีอยุธยา')) return 'อยุธยา';
   if (text.includes('กรุงเทพมหานคร') || text.includes('กทม')) return 'กรุงเทพ';
@@ -490,9 +493,8 @@ function detectProvince(outlet) {
     if (text.includes(prov)) return prov;
   }
 
-  // 3. Fallback จากจุดศูนย์กลางจังหวัดเฉพาะเมื่อมีพิกัดในกรอบประเทศไทย
   const coords = extractCoords(outlet);
-  if (!coords || !THAILAND_BOUNDS.contains([coords.lat, coords.lng])) return '';
+  if (!isInsideThailand(coords)) return '';
 
   let bestProv = '';
   let bestDist = Infinity;
@@ -725,7 +727,7 @@ function syncCoordsFromInputs({ panMap = false } = {}) {
     gmaps.href = `https://www.google.com/maps/dir/?api=1&destination=${draftCoords.lat},${draftCoords.lng}`;
     gmaps.style.display = 'inline-flex';
   }
-  if (panMap && THAILAND_BOUNDS.contains([draftCoords.lat, draftCoords.lng])) {
+  if (panMap && isInsideThailand(draftCoords)) {
     map.panTo([draftCoords.lat, draftCoords.lng]);
   }
 }
@@ -748,7 +750,7 @@ function stopDraggingActiveMarker() {
 function handleMarkerDragEnd(e) {
   document.body.classList.remove('is-dragging-pin');
   const pos = e.target.getLatLng();
-  if (!THAILAND_BOUNDS.contains(pos)) {
+  if (!isInsideThailand(pos)) {
     alert('กรุณาลากหมุดให้อยู่ภายในขอบเขตประเทศไทย');
     if (draftCoords) e.target.setLatLng([draftCoords.lat, draftCoords.lng]);
     return;
@@ -796,7 +798,7 @@ if (btnUseGps) {
         btnUseGps.disabled = false;
         btnUseGps.textContent = '📍 ใช้พิกัดปัจจุบัน';
 
-        if (!THAILAND_BOUNDS.contains([lat, lng])) {
+        if (!isInsideThailand({ lat, lng })) {
           return alert('ตำแหน่งปัจจุบันอยู่นอกขอบเขตประเทศไทย');
         }
 
@@ -1023,9 +1025,13 @@ function removeMarker(id) {
 
 function upsertMarker(outlet, { updateLegend = true } = {}) {
   const coords = extractCoords(outlet);
-  if (!coords) return;
+  const id = normalizeId(outlet?.id);
 
-  const id = normalizeId(outlet.id);
+  if (!isInsideThailand(coords)) {
+    if (id != null && markers.has(id)) removeMarker(id);
+    return;
+  }
+
   const storeType = normalizeStoreType(outlet);
   const agent = normalizeAgent(outlet);
   const normalized = { ...outlet, id, store_type: storeType, agent, lat: coords.lat, lng: coords.lng };
@@ -1159,7 +1165,7 @@ function openPanel(outlet, coords = null) {
   enableDraggingForEditing();
   panel.style.display = 'block';
 
-  if (draftCoords && THAILAND_BOUNDS.contains([draftCoords.lat, draftCoords.lng])) {
+  if (isInsideThailand(draftCoords)) {
     requestAnimationFrame(() => panMapAbovePanel([draftCoords.lat, draftCoords.lng]));
   }
 }
@@ -1181,7 +1187,7 @@ document.getElementById('btn-locate').onclick = () => {
 };
 
 map.on('locationfound', (e) => {
-  if (THAILAND_BOUNDS.contains(e.latlng)) map.setView(e.latlng, 16);
+  if (isInsideThailand(e.latlng)) map.setView(e.latlng, 16);
   else alert('ตำแหน่งปัจจุบันอยู่นอกขอบเขตประเทศไทย');
 });
 
@@ -1192,7 +1198,7 @@ btnAdd.onclick = () => {
 
 map.on('click', (e) => {
   if (!addMode || !currentUser) return;
-  if (!THAILAND_BOUNDS.contains(e.latlng)) {
+  if (!isInsideThailand(e.latlng)) {
     return alert('กรุณาปักหมุดภายในขอบเขตประเทศไทย');
   }
   addMode = false;
@@ -1219,7 +1225,7 @@ async function saveNow() {
   }
 
   const coords = inputCoords || draftCoords || map.getCenter();
-  if (!THAILAND_BOUNDS.contains(coords)) return alert('ตำแหน่งอยู่นอกขอบเขตประเทศไทย');
+  if (!isInsideThailand(coords)) return alert('ตำแหน่งอยู่นอกขอบเขตประเทศไทย');
 
   const name = inpName.value.trim();
   if (!name) return alert('กรุณากรอกชื่อร้าน');
@@ -1373,6 +1379,7 @@ async function loadAllOutlets() {
   const pageSize = 1000;
   let from = 0;
   let skippedNoCoords = 0;
+  let skippedOutOfBounds = 0;
   const allRows = [];
 
   while (true) {
@@ -1399,6 +1406,10 @@ async function loadAllOutlets() {
     const coords = extractCoords(outlet);
     if (!coords) {
       skippedNoCoords += 1;
+      return;
+    }
+    if (!isInsideThailand(coords)) {
+      skippedOutOfBounds += 1;
       return;
     }
 
@@ -1439,6 +1450,7 @@ async function loadAllOutlets() {
     totalFetched: allRows.length,
     markersInMemory: markers.size,
     skippedNoCoords,
+    skippedOutOfBounds,
   });
 }
 
