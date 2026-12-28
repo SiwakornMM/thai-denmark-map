@@ -251,7 +251,6 @@ let isPanelCompact = false;
 let activeStatusFilter = 'all';
 let activeProductFilter = 'all';
 let activeStoreTypeFilter = 'all';
-let activeProvinceFilter = 'all';
 let activeAgentFilter = 'all';
 let searchQuery = '';
 
@@ -265,8 +264,6 @@ const btnDelete = document.getElementById('btn-delete');
 const btnUseGps = document.getElementById('btn-use-gps');
 const btnPanelToggle = document.getElementById('btn-panel-toggle');
 const btnViewToggle = document.getElementById('btn-view-toggle');
-const btnApplyProvinceAgent = document.getElementById('btn-apply-province-agent');
-const provinceAgentHint = document.getElementById('province-agent-hint');
 const userLabel = document.getElementById('user-label');
 
 const inpName = document.getElementById('inp-name');
@@ -274,7 +271,6 @@ const inpNotes = document.getElementById('inp-notes');
 const inpLat = document.getElementById('inp-lat');
 const inpLng = document.getElementById('inp-lng');
 const selStoreType = document.getElementById('sel-store-type');
-const selProvince = document.getElementById('sel-province');
 const selAgent = document.getElementById('sel-agent');
 const inpAgentCustom = document.getElementById('inp-agent-custom');
 const agentSuggestions = document.getElementById('agent-suggestions');
@@ -282,7 +278,6 @@ const agentSuggestions = document.getElementById('agent-suggestions');
 const selFilterStatus = document.getElementById('sel-filter-status');
 const selFilterProduct = document.getElementById('sel-filter-product');
 const selFilterType = document.getElementById('sel-filter-type');
-const selFilterProvince = document.getElementById('sel-filter-province');
 const selFilterAgent = document.getElementById('sel-filter-agent');
 const inpSearch = document.getElementById('inp-search');
 const btnResetFilter = document.getElementById('btn-reset-filter');
@@ -484,78 +479,6 @@ function getEffectiveAgent(outlet) {
   return { label: mapped, isFallback: Boolean(mapped), isModernTrade: false };
 }
 
-function getDraftOutletForCheck() {
-  const coords = readCoordsFromInputs();
-  return {
-    name: inpName?.value || '',
-    notes: inpNotes?.value || '',
-    store_type: selStoreType?.value || 'grocery',
-    province: selProvince?.value || '',
-    lat: coords && !coords.invalid ? coords.lat : draftCoords?.lat,
-    lng: coords && !coords.invalid ? coords.lng : draftCoords?.lng,
-  };
-}
-
-function populateProvinceSelects() {
-  const provinces = Object.keys(PROVINCE_AGENT_MAP).sort((a, b) => a.localeCompare(b, 'th'));
-  if (selProvince) {
-    selProvince.innerHTML =
-      `<option value="">— เลือกหรือตรวจจับจังหวัด —</option>` +
-      provinces.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
-  }
-  if (selFilterProvince) {
-    const cur = activeProvinceFilter;
-    selFilterProvince.innerHTML =
-      `<option value="all">ทุกจังหวัด</option>` +
-      provinces.map((p) => `<option value="${escapeHtml(p)}">📍 ${escapeHtml(p)}</option>`).join('');
-    selFilterProvince.value = provinces.includes(cur) ? cur : 'all';
-  }
-}
-
-function updateProvinceHint() {
-  if (!provinceAgentHint || !selProvince) return;
-  const prov = selProvince.value;
-  const isMT = isModernTradeOrChain(getDraftOutletForCheck());
-
-  if (isMT) {
-    if (btnApplyProvinceAgent) btnApplyProvinceAgent.disabled = true;
-    provinceAgentHint.textContent =
-      'ร้านรายใหญ่ / โมเดิร์นเทรด (ไม่ผูกเอเย่นต์รายจังหวัด TT — ปล่อยว่างได้)';
-    return;
-  }
-
-  if (btnApplyProvinceAgent) btnApplyProvinceAgent.disabled = !prov;
-  const mappedAgent = prov ? PROVINCE_AGENT_MAP[prov] : '';
-  provinceAgentHint.textContent = mappedAgent
-    ? `เอเย่นต์ประจำพื้นที่ (${prov}): ${mappedAgent}`
-    : 'ไม่พบข้อมูลเอเย่นต์ประจำจังหวัดนี้';
-}
-
-if (selProvince) selProvince.addEventListener('change', updateProvinceHint);
-if (selStoreType) selStoreType.addEventListener('change', updateProvinceHint);
-if (inpName) inpName.addEventListener('input', updateProvinceHint);
-if (inpNotes) inpNotes.addEventListener('input', updateProvinceHint);
-
-if (btnApplyProvinceAgent) {
-  btnApplyProvinceAgent.addEventListener('click', () => {
-    if (isModernTradeOrChain(getDraftOutletForCheck())) {
-      return alert('ร้านรายใหญ่/โมเดิร์นเทรดไม่ผูกเอเย่นต์รายจังหวัด TT');
-    }
-    const prov = selProvince?.value || '';
-    const mappedAgent = PROVINCE_AGENT_MAP[prov];
-    if (!mappedAgent) return alert('กรุณาเลือกจังหวัดที่มีข้อมูลเอเย่นต์ก่อน');
-    setAgentFormValue(mappedAgent);
-    updateProvinceHint();
-  });
-}
-if (selFilterProvince) {
-  selFilterProvince.addEventListener('change', () => {
-    activeProvinceFilter = selFilterProvince.value || 'all';
-    applyFiltersToCluster();
-  });
-}
-populateProvinceSelects();
-
 function findExistingAgentLabel(rawInput) {
   const clean = String(rawInput ?? '').trim().replace(/\s+/g, ' ');
   if (!clean) return '';
@@ -604,7 +527,7 @@ function syncAgentOptions() {
   });
 
   markers.forEach((m) => {
-    const label = normalizeAgent(m.data);
+    const label = getEffectiveAgent(m.data).label;
     if (!label) return;
     const key = canonicalAgentKey(label);
     const prev = grouped.get(key);
@@ -675,10 +598,6 @@ function buildTooltipHtml(outlet) {
   const typeLabel = escapeHtml(
     STORE_TYPE_LABEL[normalizeStoreType(outlet)] || STORE_TYPE_LABEL.grocery
   );
-  const province = detectProvince(outlet);
-  const provinceBadgeHtml = province
-    ? `<span class="tt-badge tt-badge--province">📍 ${escapeHtml(province)}</span>`
-    : '';
 
   const effectiveAgent = getEffectiveAgent(outlet);
   let agentBadgeHtml = '';
@@ -707,7 +626,6 @@ function buildTooltipHtml(outlet) {
       <div class="tt-meta">
         <span class="tt-badge">${typeLabel}</span>
         <span class="tt-badge tt-badge--status">${statusLabel}</span>
-        ${provinceBadgeHtml}
         ${agentBadgeHtml}
       </div>
       <div class="tt-prods">${prodHtml}</div>
@@ -760,9 +678,7 @@ function syncCoordsFromInputs({ panMap = false } = {}) {
   if (!parsed || parsed.invalid) return;
   draftCoords = { lat: parsed.lat, lng: parsed.lng };
 
-  if (draggableMarker) {
-    draggableMarker.setLatLng([draftCoords.lat, draftCoords.lng]);
-  }
+  if (draggableMarker) draggableMarker.setLatLng([draftCoords.lat, draftCoords.lng]);
 
   const gmaps = document.getElementById('btn-gmaps');
   if (gmaps) {
@@ -772,7 +688,6 @@ function syncCoordsFromInputs({ panMap = false } = {}) {
   if (panMap && THAILAND_BOUNDS.contains([draftCoords.lat, draftCoords.lng])) {
     map.panTo([draftCoords.lat, draftCoords.lng]);
   }
-  updateProvinceHint();
 }
 
 function handleMarkerDragStart() {
@@ -806,7 +721,6 @@ function handleMarkerDragEnd(e) {
     gmaps.href = `https://www.google.com/maps/dir/?api=1&destination=${draftCoords.lat},${draftCoords.lng}`;
     gmaps.style.display = 'inline-flex';
   }
-  updateProvinceHint();
 }
 
 function enableDraggingForEditing() {
@@ -856,7 +770,6 @@ if (btnUseGps) {
           gmaps.href = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
           gmaps.style.display = 'inline-flex';
         }
-        updateProvinceHint();
       },
       (err) => {
         btnUseGps.disabled = false;
@@ -872,7 +785,7 @@ function matchesFilter(outlet) {
   if (!outlet) return false;
 
   if (activeStatusFilter === 'assigned_agent') {
-    if (!normalizeAgent(outlet)) return false;
+    if (!getEffectiveAgent(outlet).label) return false;
   } else if (activeStatusFilter !== 'all' && (outlet.status || 'unknown') !== activeStatusFilter) {
     return false;
   }
@@ -887,15 +800,11 @@ function matchesFilter(outlet) {
     if (storeType !== activeStoreTypeFilter) return false;
   }
 
-  if (activeProvinceFilter !== 'all') {
-    if (detectProvince(outlet) !== activeProvinceFilter) return false;
-  }
-
   if (activeAgentFilter !== 'all') {
-    const agent = normalizeAgent(outlet);
+    const effectiveLabel = getEffectiveAgent(outlet).label;
     if (activeAgentFilter === 'none') {
-      if (agent !== '') return false;
-    } else if (canonicalAgentKey(agent) !== canonicalAgentKey(activeAgentFilter)) {
+      if (effectiveLabel !== '') return false;
+    } else if (canonicalAgentKey(effectiveLabel) !== canonicalAgentKey(activeAgentFilter)) {
       return false;
     }
   }
@@ -903,7 +812,6 @@ function matchesFilter(outlet) {
   if (searchQuery) {
     const q = searchQuery.toLowerCase();
     const qCompact = canonicalAgentKey(q);
-    const prov = detectProvince(outlet).toLowerCase();
 
     const name = (outlet.name || '').toLowerCase();
     const nameCompact = canonicalAgentKey(outlet.name || '');
@@ -917,7 +825,6 @@ function matchesFilter(outlet) {
     if (
       !name.includes(q) &&
       !nameCompact.includes(qCompact) &&
-      !prov.includes(q) &&
       !notes.includes(q) &&
       !notesCompact.includes(qCompact) &&
       !typeLabel.includes(q) &&
@@ -952,7 +859,7 @@ function updateLegendCounts() {
     const st = m?.data?.status;
     if (Object.prototype.hasOwnProperty.call(counts, st)) counts[st] += 1;
     else counts.unknown += 1;
-    if (normalizeAgent(m?.data)) assignedAgentCount += 1;
+    if (getEffectiveAgent(m?.data).label) assignedAgentCount += 1;
   });
 
   const setText = (id, val) => {
@@ -972,7 +879,6 @@ function syncFilterUi() {
   if (selFilterStatus) selFilterStatus.value = activeStatusFilter;
   if (selFilterProduct) selFilterProduct.value = activeProductFilter;
   if (selFilterType) selFilterType.value = activeStoreTypeFilter;
-  if (selFilterProvince) selFilterProvince.value = activeProvinceFilter;
   if (selFilterAgent) selFilterAgent.value = activeAgentFilter;
   if (inpSearch && inpSearch.value !== searchQuery) inpSearch.value = searchQuery;
 
@@ -1032,7 +938,6 @@ if (btnResetFilter) {
     activeStatusFilter = 'all';
     activeProductFilter = 'all';
     activeStoreTypeFilter = 'all';
-    activeProvinceFilter = 'all';
     activeAgentFilter = 'all';
     searchQuery = '';
     syncFilterUi();
@@ -1119,17 +1024,6 @@ function renderViewCard(outlet, coords) {
   document.getElementById('view-updated').textContent =
     `${STORE_TYPE_LABEL[storeType] || STORE_TYPE_LABEL.grocery} • ${updatedText}`;
 
-  const viewProvEl = document.getElementById('view-province');
-  const prov = detectProvince(outlet);
-  if (viewProvEl) {
-    if (prov) {
-      viewProvEl.textContent = `📍 จังหวัด: ${prov}`;
-      viewProvEl.style.display = 'inline-flex';
-    } else {
-      viewProvEl.style.display = 'none';
-    }
-  }
-
   const viewAgentEl = document.getElementById('view-agent');
   if (viewAgentEl) {
     const effective = getEffectiveAgent(outlet);
@@ -1197,8 +1091,6 @@ function openPanel(outlet, coords = null) {
 
   const checkObj = { ...(outlet || {}), lat: draftCoords?.lat, lng: draftCoords?.lng };
   const detectedProv = detectProvince(checkObj);
-  if (selProvince) selProvince.value = detectedProv;
-
   const existingAgent = normalizeAgent(outlet);
   const shouldFallbackAgent = !existingAgent && !isModernTradeOrChain(checkObj);
   setAgentFormValue(
@@ -1208,8 +1100,6 @@ function openPanel(outlet, coords = null) {
   setCoordInputs(draftCoords);
   document.getElementById('sel-status').value = outlet?.status || 'unknown';
   inpNotes.value = outlet?.notes || '';
-
-  updateProvinceHint();
 
   const selected = new Set(normalizeProducts(outlet?.products));
   document.querySelectorAll('.prod').forEach((cb) => {
